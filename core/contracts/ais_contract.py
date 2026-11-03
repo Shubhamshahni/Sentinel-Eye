@@ -38,6 +38,8 @@ class AISRecord(BaseModel):
     vessel_type: Optional[str] = Field(default=None, description="Vessel classification type")
     vessel_name: Optional[str] = Field(default=None, description="Vessel broadcast name")
     callsign: Optional[str] = Field(default=None, description="Radio callsign")
+    length_m: Optional[float] = Field(default=None, gt=0.0, description="Vessel length overall in meters if recorded")
+    width_m: Optional[float] = Field(default=None, gt=0.0, description="Vessel beam/width in meters if recorded")
     is_synthetic: bool = Field(default=False, description="Flag explicitly distinguishing synthetic telemetry")
 
     @field_validator("mmsi")
@@ -121,6 +123,8 @@ class InterpolatedAISPosition(BaseModel):
     vessel_name: Optional[str] = Field(default=None, description="Vessel broadcast name")
     vessel_type: Optional[str] = Field(default=None, description="Vessel classification type")
     callsign: Optional[str] = Field(default=None, description="Radio callsign")
+    length_m: Optional[float] = Field(default=None, gt=0.0, description="Vessel length overall in meters if recorded")
+    width_m: Optional[float] = Field(default=None, gt=0.0, description="Vessel beam/width in meters if recorded")
     target_time: datetime = Field(..., description="Target interpolation timestamp (exact T_SAR)")
     latitude: float = Field(..., ge=-90.0, le=90.0, description="Estimated WGS-84 latitude at target_time")
     longitude: float = Field(..., ge=-180.0, le=180.0, description="Estimated WGS-84 longitude at target_time")

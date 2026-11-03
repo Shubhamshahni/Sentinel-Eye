@@ -30,6 +30,7 @@ class SyntheticAISFixtureGenerator:
         base_time: datetime,
         duration_minutes: float = 60.0,
         sample_interval_seconds: float = 180.0,
+        include_silent_gap: bool = True,
     ) -> Dict[int, AISTrack]:
         """Generate independent synthetic AIS tracks corresponding to a canonical scenario.
 
@@ -38,6 +39,7 @@ class SyntheticAISFixtureGenerator:
             base_time: Nominal scene acquisition timestamp (UTC).
             duration_minutes: Total temporal duration of generated track history (default 60m).
             sample_interval_seconds: Reporting interval between successive AIS broadcasts (default 3m).
+            include_silent_gap: If True, includes a vessel with an unbridgeable telemetry gap (default True).
 
         Returns:
             Dictionary mapping MMSI to AISTrack.
@@ -53,6 +55,7 @@ class SyntheticAISFixtureGenerator:
                 base_time=base_time,
                 duration_minutes=duration_minutes,
                 interval_seconds=sample_interval_seconds,
+                include_silent_gap=include_silent_gap,
             )
         elif "coastal" in norm_name or "patrol" in norm_name:
             return cls._generate_coastal_tracks(
@@ -91,12 +94,13 @@ class SyntheticAISFixtureGenerator:
         base_time: datetime,
         duration_minutes: float,
         interval_seconds: float,
+        include_silent_gap: bool = True,
     ) -> Dict[int, AISTrack]:
         """Simulate high-traffic strait commercial traffic (Malacca / Singapore strait lane)."""
         center_lat = 1.2500
         center_lon = 103.8500
 
-        # Scenario vessel definitions: coordinates, speeds, headings
+        # Scenario vessel definitions: coordinates, speeds, headings, dimensions
         vessel_defs = [
             # 1. Cooperative VLCC Crude Tanker
             {
@@ -109,6 +113,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 12.5,
                 "cog": 65.0,
                 "heading": 65.0,
+                "length_m": 280.0,
+                "width_m": 45.0,
                 "mode": "continuous",
             },
             # 2. Cooperative Ultra-Large Container Ship
@@ -122,6 +128,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 18.2,
                 "cog": 245.0,
                 "heading": 245.0,
+                "length_m": 200.0,
+                "width_m": 32.0,
                 "mode": "continuous",
             },
             # 3. Cooperative Bulk Carrier
@@ -135,6 +143,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 11.0,
                 "cog": 60.0,
                 "heading": 60.0,
+                "length_m": 150.0,
+                "width_m": 25.0,
                 "mode": "continuous",
             },
             # 4. Cooperative Coastal Trader
@@ -148,9 +158,11 @@ class SyntheticAISFixtureGenerator:
                 "sog": 9.5,
                 "cog": 240.0,
                 "heading": 240.0,
+                "length_m": 90.0,
+                "width_m": 16.0,
                 "mode": "continuous",
             },
-            # 5. Missing-Record Vessel: Ceases broadcasting 25 minutes prior to base_time
+            # 5. Missing-Record Vessel: Ceases broadcasting 25 minutes prior to base_time (or continuous if include_silent_gap=False)
             {
                 "mmsi": 563005005,
                 "name": "SYN_OSV_SOUTHERN_SEAS",
@@ -161,7 +173,9 @@ class SyntheticAISFixtureGenerator:
                 "sog": 8.0,
                 "cog": 15.0,
                 "heading": 15.0,
-                "mode": "silent_gap",  # Stale gap starting 25m before SAR time
+                "length_m": 65.0,
+                "width_m": 12.0,
+                "mode": "silent_gap" if include_silent_gap else "continuous",
             },
             # 6. Unmatched AIS Vessel: Transits ~4.5 km outside radar scene bounding box
             {
@@ -174,6 +188,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 14.0,
                 "cog": 70.0,
                 "heading": 70.0,
+                "length_m": 120.0,
+                "width_m": 20.0,
                 "mode": "continuous",
             },
             # NOTE: Physical vessel #5 from SAR scene (small craft at row 100, col 100)
@@ -210,6 +226,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 10.0,
                 "cog": 90.0,
                 "heading": 90.0,
+                "length_m": 85.0,
+                "width_m": 14.0,
                 "mode": "continuous",
             },
             # 2. Cooperative Coastal Patrol Vessel
@@ -223,6 +241,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 16.5,
                 "cog": 180.0,
                 "heading": 180.0,
+                "length_m": 45.0,
+                "width_m": 8.0,
                 "mode": "continuous",
             },
             # 3. Cooperative Commercial Ferry
@@ -236,6 +256,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 19.5,
                 "cog": 270.0,
                 "heading": 270.0,
+                "length_m": 160.0,
+                "width_m": 26.0,
                 "mode": "continuous",
             },
             # 4. Unmatched AIS Traffic: Fishing trawler well offshore outside radar footprint
@@ -249,6 +271,8 @@ class SyntheticAISFixtureGenerator:
                 "sog": 6.5,
                 "cog": 135.0,
                 "heading": 135.0,
+                "length_m": 25.0,
+                "width_m": 6.0,
                 "mode": "continuous",
             },
             # NOTE: Suspect coastal craft (row 320, col 350 in SAR scene)
@@ -321,6 +345,8 @@ class SyntheticAISFixtureGenerator:
                     vessel_type=vdef["type"],
                     vessel_name=vdef["name"],
                     callsign=vdef["callsign"],
+                    length_m=vdef.get("length_m"),
+                    width_m=vdef.get("width_m"),
                     is_synthetic=True,
                 )
                 track.add_record(rec)

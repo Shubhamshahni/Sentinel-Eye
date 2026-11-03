@@ -3,14 +3,14 @@
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 3 / 8
-- **Active Phase:** Phase 4: AIS Correlation & Dark Vessel Identification (Plan 04-01 Complete -> Ready for Plan 04-02)
-- **Phase Status:** Plan 04-01 Executed and Verified (19 automated unit tests passing)
-- **Remaining Development Budget:** ~6.0 hours preserved (~1.15 hours remaining for Phase 4)
+- **Active Phase:** Phase 4: AIS Correlation & Dark Vessel Identification (Plan 04-02 Complete -> Ready for Plan 04-03)
+- **Phase Status:** Plan 04-02 Executed and Verified (39 automated Phase 4 unit tests passing, 194 total tests green)
+- **Remaining Development Budget:** ~5.4 hours preserved (~0.55 hours remaining for Phase 4)
 - **Last Updated:** 2026-11-04
 
 ## Phase 4 Execution Summary
 - [x] 04-01: AIS Ingestion Validation, Temporal Mismatch Gate & Track Interpolator (Wave 1, Completed)
-- [ ] 04-02: Spatial-Kinematic Association & Dark Vessel Identification (Wave 2, Planned ~35 min)
+- [x] 04-02: Spatial-Kinematic Association & Dark Vessel Identification (Wave 2, Completed)
 - [ ] 04-03: Multi-Factor Suspicion Scoring, Polluter Ranking & Export Pipeline (Wave 3, Planned ~35 min)
 
 ## Phase 3 Execution Summary
@@ -51,5 +51,18 @@
 - **Independent Synthetic Demonstration Fixtures:** `SyntheticAISFixtureGenerator` produces decoupled test fixtures with matched, unmatched, missing-record (intermittent gap), and non-reporting vessel cases—without accessing detector inference or SAR ground truth. All records carry explicit `is_synthetic = True` provenance.
 - **Comprehensive Verification:** 19 dedicated automated unit tests covering mismatch detection, angular wrapping, dead-reckoning cutoff, dynamic uncertainty, and synthetic independence.
 
+## Key Architectural Achievements for Phase 4 (Plan 04-02)
+- **Spatial-Kinematic Bipartite Association:** `AISCorrelator` computes pairwise Haversine distance matrices and applies SciPy `linear_sum_assignment` (with greedy fallback) to enforce strict 1-to-1 matching, completely avoiding assigning one AIS track to multiple radar targets.
+- **Dynamic Uncertainty Gating:** Association distance gates dynamically scale with track uncertainty ($D_{\text{gate}} = D_{\text{max}} + \sigma_{\text{pos}}$), allowing legitimate dead-reckoning matches while rejecting distant targets.
+- **180° Radar Heading Ambiguity Resolution:** `compute_heading_ambiguity_delta` resolves the bidirectional bow-stern radar ambiguity against AIS COG/heading, correctly matching reciprocal orientations (e.g. 65° SAR vs 245° AIS with 0° delta) and providing confidence adjustments.
+- **Static Dimension Compatibility:** Evaluates dimension match ratios ($L_{\text{SAR}} / L_{\text{AIS}}$) where telemetry is available, distinguishing compatible vessels from severe physical discrepancies.
+- **Evidence-Calibrated 5-Tier Classification Hierarchy:**
+  - `COOPERATIVE_VESSEL`: Valid radar-AIS association meeting spatial and kinematic tolerances.
+  - `POTENTIAL_DARK_VESSEL`: Unassociated radar target with unconfirmed receiver coverage (`COVERAGE_UNAVAILABLE` or `KNOWN_DEAD_ZONE`) or non-SOLAS vessel size (< 20m).
+  - `SUSPECTED_DARK_VESSEL`: Unassociated radar target elevated ONLY when independent receiver coverage is verified adequate AND target meets statutory SOLAS AIS carriage thresholds (length >= 20m) or high RCS contrast (>= 10 dB).
+  - `UNVERIFIED_RADAR_TARGET`: Low-confidence radar detection (conf < 0.50) protected from false dark-vessel accusations against sea clutter.
+  - `UNMATCHED_AIS_GHOST`: AIS transponder localized within scene extent lacking radar detection (sub-threshold vessel, sea clutter masking, or AIS spoofing).
+- **Comprehensive Verification:** 20 dedicated unit tests covering 1-to-1 matching, heading ambiguity, dimension compatibility, dynamic uncertainty gating, evidence-calibrated classification, ghost identification, temporal mismatch protection, and latency (< 15ms for 20 SAR vs 50 AIS).
+
 ## Next Action
-Plan 04-01 completed and verified. Awaiting user review and authorization to proceed with Plan 04-02 (Spatial-Kinematic Association & Dark Vessel Identification).
+Plan 04-02 completed and verified. Awaiting user review and authorization to proceed with Plan 04-03 (Multi-Factor Suspicion Scoring, Polluter Ranking & Export Pipeline).

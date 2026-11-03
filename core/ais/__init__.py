@@ -6,6 +6,7 @@ streaming client interface definitions.
 """
 
 from core.ais.client import AISStreamClient, BaseAISClient
+from core.ais.correlator import AISCorrelator, compute_heading_ambiguity_delta
 from core.ais.interpolator import (
     AISTrackInterpolator,
     angular_shortest_difference,
@@ -26,4 +27,6 @@ __all__ = [
     "angular_shortest_difference",
     "interpolate_angle",
     "SyntheticAISFixtureGenerator",
+    "AISCorrelator",
+    "compute_heading_ambiguity_delta",
 ]

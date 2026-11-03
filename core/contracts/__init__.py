@@ -13,6 +13,14 @@ from core.contracts.ais_contract import (
     TemporalMismatchStatusEnum,
 )
 from core.contracts.cmems_contract import DriftRequest, OceanCurrentGrid
+from core.contracts.correlation_contract import (
+    AISCorrelationMatch,
+    AISCorrelationResult,
+    CoverageEvidenceStatusEnum,
+    DarkVesselReport,
+    UnmatchedAISTarget,
+    VesselClassificationEnum,
+)
 from core.contracts.detection_contract import (
     DarkVesselCandidate,
     DetectionEvaluationReport,
@@ -65,6 +73,13 @@ __all__ = [
     # CMEMS contracts
     "OceanCurrentGrid",
     "DriftRequest",
+    # Correlation contracts
+    "VesselClassificationEnum",
+    "CoverageEvidenceStatusEnum",
+    "AISCorrelationMatch",
+    "DarkVesselReport",
+    "UnmatchedAISTarget",
+    "AISCorrelationResult",
     # Detection contracts
     "VesselDetection",
     "VesselDetectionResult",
