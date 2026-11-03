@@ -39,86 +39,48 @@ export function App() {
   }, [])
 
   return (
-    <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
+    <div className="p-8 max-w-7xl mx-auto w-full">
       {/* Header */}
-      <header
-        style={{
-          borderBottom: '1px solid #1e293b',
-          paddingBottom: '1.5rem',
-          marginBottom: '2rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
+      <header className="border-b border-slate-800 pb-6 mb-8 flex justify-between items-center flex-wrap gap-4">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ fontSize: '2rem' }}>🛰️</span>
+          <div className="flex items-center gap-3">
+            <span className="text-3xl">🛰️</span>
             <div>
-              <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#38bdf8' }}>
+              <h1 className="text-2xl font-bold tracking-tight text-sky-400">
                 P-Senti | Sentinel Eye v1.0
               </h1>
-              <p style={{ color: '#94a3b8', fontSize: '0.875rem' }}>
+              <p className="text-slate-400 text-sm">
                 Maritime Surveillance, Oil Spill Detection & Ocean Current Drift Intelligence
               </p>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div className="flex items-center gap-4">
           <div
-            style={{
-              padding: '0.4rem 0.8rem',
-              borderRadius: '9999px',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              backgroundColor: loading
-                ? '#1e293b'
+            className={`px-3 py-1.5 rounded-full text-sm font-semibold flex items-center gap-2 border ${
+              loading
+                ? 'bg-slate-800 text-slate-400 border-slate-700'
                 : error
-                ? '#450a0a'
-                : '#064e3b',
-              color: loading
-                ? '#94a3b8'
-                : error
-                ? '#f87171'
-                : '#34d399',
-              border: `1px solid ${
-                loading ? '#334155' : error ? '#991b1b' : '#059669'
-              }`,
-            }}
+                ? 'bg-red-950/60 text-red-400 border-red-800'
+                : 'bg-emerald-950/60 text-emerald-400 border-emerald-800'
+            }`}
           >
             <span
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                backgroundColor: loading
-                  ? '#94a3b8'
+              className={`w-2 h-2 rounded-full ${
+                loading
+                  ? 'bg-slate-400'
                   : error
-                  ? '#f87171'
-                  : '#34d399',
-              }}
+                  ? 'bg-red-400'
+                  : 'bg-emerald-400 animate-pulse'
+              }`}
             />
             {loading ? 'Checking Backend...' : error ? 'Backend Offline' : 'Backend Healthy'}
           </div>
 
           <button
             onClick={fetchHealth}
-            style={{
-              background: '#1e293b',
-              color: '#f8fafc',
-              border: '1px solid #334155',
-              padding: '0.45rem 0.9rem',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-            }}
+            className="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 px-3.5 py-1.5 rounded-md cursor-pointer text-sm font-medium transition-colors"
           >
             Refresh Status
           </button>
@@ -126,75 +88,61 @@ export function App() {
       </header>
 
       {/* Main Grid */}
-      <main style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+      <main className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* System Status Card */}
-        <div
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: '12px',
-            padding: '1.5rem',
-          }}
-        >
-          <h2 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: '1rem', color: '#f1f5f9' }}>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm">
+          <h2 className="text-lg font-semibold mb-4 text-slate-100">
             Core Service Status
           </h2>
           {health ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.875rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #1e293b', paddingBottom: '0.4rem' }}>
-                <span style={{ color: '#94a3b8' }}>API Status:</span>
-                <span style={{ color: '#34d399', fontWeight: 600 }}>{health.status.toUpperCase()}</span>
+            <div className="flex flex-col gap-3 text-sm">
+              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                <span className="text-slate-400">API Status:</span>
+                <span className="text-emerald-400 font-semibold">{health.status.toUpperCase()}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #1e293b', paddingBottom: '0.4rem' }}>
-                <span style={{ color: '#94a3b8' }}>API Version:</span>
-                <span style={{ color: '#f8fafc' }}>{health.version}</span>
+              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                <span className="text-slate-400">API Version:</span>
+                <span className="text-slate-100">{health.version}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #1e293b', paddingBottom: '0.4rem' }}>
-                <span style={{ color: '#94a3b8' }}>Environment:</span>
-                <span style={{ color: '#f8fafc' }}>{health.environment}</span>
+              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                <span className="text-slate-400">Environment:</span>
+                <span className="text-slate-100">{health.environment}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#94a3b8' }}>Server Timestamp:</span>
-                <span style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>{health.timestamp}</span>
+              <div className="flex justify-between items-center pt-1">
+                <span className="text-slate-400">Server Timestamp:</span>
+                <span className="text-slate-400 text-xs">{health.timestamp}</span>
               </div>
             </div>
           ) : error ? (
-            <div style={{ color: '#f87171', fontSize: '0.875rem', background: '#450a0a40', padding: '0.75rem', borderRadius: '6px' }}>
+            <div className="text-red-400 text-sm bg-red-950/40 p-3 rounded-md border border-red-900/50">
               ⚠️ {error}
             </div>
           ) : (
-            <p style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Connecting to API...</p>
+            <p className="text-slate-400 text-sm">Connecting to API...</p>
           )}
         </div>
 
         {/* Engine Modules Card */}
-        <div
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: '12px',
-            padding: '1.5rem',
-          }}
-        >
-          <h2 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: '1rem', color: '#f1f5f9' }}>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm">
+          <h2 className="text-lg font-semibold mb-4 text-slate-100">
             Domain Engine Readiness
           </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.875rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '0.5rem' }}>
-              <span>📡 Sentinel-1 SAR Engine</span>
-              <span style={{ padding: '0.2rem 0.5rem', background: '#0284c720', color: '#38bdf8', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-200">📡 Sentinel-1 SAR Engine</span>
+              <span className="px-2 py-0.5 bg-sky-950 text-sky-400 border border-sky-800/50 rounded text-xs font-semibold">
                 {health?.modules.sar_engine.toUpperCase() ?? 'STANDBY'}
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '0.5rem' }}>
-              <span>🚢 AIS Tracking & Dark Vessel</span>
-              <span style={{ padding: '0.2rem 0.5rem', background: '#0284c720', color: '#38bdf8', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-200">🚢 AIS Tracking & Dark Vessel</span>
+              <span className="px-2 py-0.5 bg-sky-950 text-sky-400 border border-sky-800/50 rounded text-xs font-semibold">
                 {health?.modules.ais_engine.toUpperCase() ?? 'STANDBY'}
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>🌊 CMEMS Drift Simulation</span>
-              <span style={{ padding: '0.2rem 0.5rem', background: '#0284c720', color: '#38bdf8', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-slate-200">🌊 CMEMS Drift Simulation</span>
+              <span className="px-2 py-0.5 bg-sky-950 text-sky-400 border border-sky-800/50 rounded text-xs font-semibold">
                 {health?.modules.cmems_engine.toUpperCase() ?? 'STANDBY'}
               </span>
             </div>
@@ -202,24 +150,26 @@ export function App() {
         </div>
 
         {/* Phase Progress Card */}
-        <div
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: '12px',
-            padding: '1.5rem',
-          }}
-        >
-          <h2 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: '1rem', color: '#f1f5f9' }}>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm">
+          <h2 className="text-lg font-semibold mb-2 text-slate-100">
             Active Phase: Phase 1
           </h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.875rem', marginBottom: '1rem' }}>
+          <p className="text-slate-400 text-sm mb-4">
             Project Scaffolding, Environment & Ingestion Foundation
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.8rem' }}>
-            <div style={{ color: '#34d399' }}>✓ Plan 01-01: Scaffolding, Backend & Frontend Shell</div>
-            <div style={{ color: '#64748b' }}>○ Plan 01-02: Data Contracts & Ingestion Modules (Queued)</div>
-            <div style={{ color: '#64748b' }}>○ Plan 01-03: Sample Fixtures & Ingestion Test Suite (Queued)</div>
+          <div className="flex flex-col gap-2 text-xs">
+            <div className="text-emerald-400 flex items-center gap-1.5 font-medium">
+              <span>✓</span>
+              <span>Plan 01-01: Scaffolding, Backend & Frontend Shell</span>
+            </div>
+            <div className="text-slate-500 flex items-center gap-1.5">
+              <span>○</span>
+              <span>Plan 01-02: Data Contracts & Ingestion Modules (Queued)</span>
+            </div>
+            <div className="text-slate-500 flex items-center gap-1.5">
+              <span>○</span>
+              <span>Plan 01-03: Sample Fixtures & Ingestion Test Suite (Queued)</span>
+            </div>
           </div>
         </div>
       </main>
