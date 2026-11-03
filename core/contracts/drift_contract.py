@@ -6,8 +6,10 @@ particle tracking states, and trajectory ensembles with uncertainty modeling.
 
 from datetime import datetime
 from enum import Enum
+import json
 import math
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
 from pydantic import BaseModel, Field, model_validator
 
 from core.contracts.types import GeoPoint
@@ -338,5 +340,185 @@ class BackwardSimulationResult(BaseModel):
                 "provenance": self.provenance,
                 "disclaimer": self.disclaimer,
             },
+        }
+
+
+class DriftCompatibilityTierEnum(str, Enum):
+    """Categorical tiers for vessel track to backward drift origin compatibility."""
+
+    DRIFT_HIGHLY_COMPATIBLE = "DRIFT_HIGHLY_COMPATIBLE"
+    """High trajectory consistency: vessel track passed within 1.0 sigma of origin cone."""
+
+    DRIFT_PLAUSIBLE = "DRIFT_PLAUSIBLE"
+    """Plausible consistency: vessel track passed within 1.0 - 2.0 sigma of origin cone."""
+
+    DRIFT_UNLIKELY = "DRIFT_UNLIKELY"
+    """Unlikely trajectory consistency: vessel track passed within 2.0 - 3.0 sigma of origin cone."""
+
+    DRIFT_INCOMPATIBLE = "DRIFT_INCOMPATIBLE"
+    """Incompatible: vessel track passed > 3.0 sigma away from origin cone."""
+
+    UNVERIFIABLE_HISTORICAL_TRACK = "UNVERIFIABLE_HISTORICAL_TRACK"
+    """Cannot evaluate: track lacks temporal overlap or has large reporting gaps (> 60 min)."""
+
+
+class VesselDriftCompatibility(BaseModel):
+    """Evaluated compatibility between a historical AIS vessel track and backward origin cone."""
+
+    vessel_id: str = Field(..., description="Vessel identifier (SAR detection ID or MMSI)")
+    mmsi: Optional[int] = Field(default=None, description="Maritime Mobile Service Identity if available")
+    vessel_name: Optional[str] = Field(default=None, description="Vessel broadcast name")
+    vessel_type: Optional[str] = Field(default=None, description="Vessel classification type")
+    cpa_time: Optional[datetime] = Field(default=None, description="Timestamp of closest approach (UTC)")
+    cpa_distance_km: Optional[float] = Field(default=None, ge=0.0, description="Great-circle distance at CPA in kilometers")
+    vessel_location_at_cpa: Optional[GeoPoint] = Field(default=None, description="Estimated vessel location at CPA")
+    origin_location_at_cpa: Optional[GeoPoint] = Field(default=None, description="Backward trajectory centroid at CPA")
+    vessel_uncertainty_km: Optional[float] = Field(default=None, ge=0.0, description="Vessel positional uncertainty sigma_vessel at CPA in km")
+    origin_uncertainty_km: Optional[float] = Field(default=None, ge=0.0, description="Backward origin cone uncertainty sigma_origin at CPA in km")
+    joint_uncertainty_km: Optional[float] = Field(default=None, ge=0.0, description="Joint spatial uncertainty sigma_joint in km")
+    cpa_normalized_ratio: Optional[float] = Field(default=None, ge=0.0, description="Normalized uncertainty ratio chi = d_CPA / sigma_joint")
+    drift_compatibility_score: float = Field(default=0.0, ge=0.0, le=100.0, description="Drift compatibility score [0.0 - 100.0]")
+    compatibility_tier: DriftCompatibilityTierEnum = Field(
+        default=DriftCompatibilityTierEnum.DRIFT_INCOMPATIBLE,
+        description="Categorical compatibility tier",
+    )
+    instantaneous_distance_km: Optional[float] = Field(default=None, ge=0.0, description="Instantaneous distance to spill at T_SAR in km")
+    instantaneous_suspicion_score: Optional[float] = Field(default=None, ge=0.0, le=100.0, description="Phase 4 suspicion priority score")
+    combined_investigative_score: Optional[float] = Field(default=None, ge=0.0, le=100.0, description="Weighted combined index S_combined")
+    reporting_gap_seconds: Optional[float] = Field(default=None, ge=0.0, description="AIS reporting interval near CPA in seconds")
+    is_extrapolated: bool = Field(default=False, description="True if position at CPA was derived via dead-reckoning")
+    evidentiary_contrast: str = Field(default="", description="Explanatory text contrasting instantaneous proximity with drift alignment")
+    reasoning_factors: List[str] = Field(default_factory=list, description="Reasoning factors justifying evaluation")
+    is_synthetic: bool = Field(default=True, description="Flag indicating synthetic demonstration provenance")
+    provenance: str = Field(default="SYNTHETIC_SIMULATION", description="Provenance metadata string")
+
+    def to_geojson_feature(self) -> Dict[str, Any]:
+        """Export vessel compatibility as an RFC 7946 Point Feature at CPA location."""
+        loc = self.vessel_location_at_cpa or self.origin_location_at_cpa
+        coords = [round(float(loc.lon), 6), round(float(loc.lat), 6)] if loc else [0.0, 0.0]
+
+        return {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": coords,
+            },
+            "properties": {
+                "vessel_id": self.vessel_id,
+                "mmsi": self.mmsi,
+                "vessel_name": self.vessel_name,
+                "vessel_type": self.vessel_type,
+                "cpa_time": self.cpa_time.isoformat() if self.cpa_time else None,
+                "cpa_distance_km": self.cpa_distance_km,
+                "joint_uncertainty_km": self.joint_uncertainty_km,
+                "cpa_normalized_ratio": self.cpa_normalized_ratio,
+                "drift_compatibility_score": self.drift_compatibility_score,
+                "compatibility_tier": self.compatibility_tier.value,
+                "instantaneous_distance_km": self.instantaneous_distance_km,
+                "instantaneous_suspicion_score": self.instantaneous_suspicion_score,
+                "combined_investigative_score": self.combined_investigative_score,
+                "is_extrapolated": self.is_extrapolated,
+                "evidentiary_contrast": self.evidentiary_contrast,
+                "is_synthetic": self.is_synthetic,
+                "provenance": self.provenance,
+            },
+        }
+
+
+class OceanDriftResult(BaseModel):
+    """Unified container for forward trajectory, backward origin reconstruction, and vessel compatibility scoring."""
+
+    simulation_id: str = Field(..., description="Unique simulation execution identifier")
+    scene_id: str = Field(..., description="Source SAR scene identifier")
+    spill_id: str = Field(..., description="Primary oil spill identifier")
+    simulation_time: datetime = Field(..., description="Execution timestamp (UTC)")
+    forward_trajectory: DriftTrajectory = Field(..., description="Forward forecast drift trajectory")
+    backward_simulation: BackwardSimulationResult = Field(..., description="Backward origin reconstruction result")
+    vessel_compatibilities: List[VesselDriftCompatibility] = Field(
+        default_factory=list,
+        description="All evaluated vessel compatibilities",
+    )
+    ranked_by_drift_compatibility: List[VesselDriftCompatibility] = Field(
+        default_factory=list,
+        description="Vessels sorted by drift compatibility score descending",
+    )
+    ranked_by_combined_priority: List[VesselDriftCompatibility] = Field(
+        default_factory=list,
+        description="Vessels sorted by combined investigative score descending",
+    )
+    execution_time_ms: float = Field(default=0.0, ge=0.0, description="Total execution time in milliseconds")
+    fallback_synthetic_used: bool = Field(default=False, description="True if offline synthetic current grid was used")
+    data_source: str = Field(default="CMEMS_HYDRODYNAMIC_FIELD", description="Environmental data source identifier")
+    is_synthetic: bool = Field(default=True, description="Flag indicating synthetic demonstration provenance")
+    provenance: str = Field(default="SYNTHETIC_SIMULATION", description="Provenance metadata string")
+    disclaimer: str = Field(
+        default=(
+            "ACADEMIC PROTOTYPE NOTICE: Trajectory compatibility scores represent hydrodynamic spatio-temporal "
+            "consistency with backward-projected origin zones. They do NOT constitute mathematical probability of guilt "
+            "or legal proof of discharge. Instantaneous radar proximity is distinct from historical drift alignment."
+        ),
+        description="Attribution disclaimer and presumption of innocence notice",
+    )
+
+    def to_geojson_trajectories(self) -> Dict[str, Any]:
+        """Export forward trajectory, backward trajectory, and origin zones as RFC 7946 FeatureCollection."""
+        features = [
+            self.forward_trajectory.to_geojson_feature(),
+            self.backward_simulation.trajectory.to_geojson_feature(),
+        ]
+        for zone in self.backward_simulation.origin_zones:
+            features.append(zone.to_geojson_feature())
+
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "properties": {
+                "simulation_id": self.simulation_id,
+                "scene_id": self.scene_id,
+                "spill_id": self.spill_id,
+                "simulation_time": self.simulation_time.isoformat(),
+                "is_synthetic": self.is_synthetic,
+                "provenance": self.provenance,
+                "disclaimer": self.disclaimer,
+            },
+        }
+
+    def to_geojson_compatibility(self) -> Dict[str, Any]:
+        """Export vessel compatibility markers and rankings as RFC 7946 FeatureCollection."""
+        features = [v.to_geojson_feature() for v in self.ranked_by_drift_compatibility]
+
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "properties": {
+                "simulation_id": self.simulation_id,
+                "scene_id": self.scene_id,
+                "spill_id": self.spill_id,
+                "simulation_time": self.simulation_time.isoformat(),
+                "total_candidates_evaluated": len(self.vessel_compatibilities),
+                "is_synthetic": self.is_synthetic,
+                "provenance": self.provenance,
+                "disclaimer": self.disclaimer,
+            },
+        }
+
+    def save_exports(self, output_dir: Union[Path, str]) -> Dict[str, Path]:
+        """Serialize drift simulation artifacts to JSON and RFC 7946 GeoJSON files."""
+        out = Path(output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+
+        sim_json = out / "drift_simulation.json"
+        sim_json.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+
+        traj_geojson = out / "drift_trajectories.geojson"
+        traj_geojson.write_text(json.dumps(self.to_geojson_trajectories(), indent=2), encoding="utf-8")
+
+        compat_geojson = out / "source_compatibility.geojson"
+        compat_geojson.write_text(json.dumps(self.to_geojson_compatibility(), indent=2), encoding="utf-8")
+
+        return {
+            "simulation_json": sim_json,
+            "trajectories_geojson": traj_geojson,
+            "compatibility_geojson": compat_geojson,
         }
 

@@ -15,14 +15,17 @@ from core.contracts.ais_contract import (
 from core.contracts.cmems_contract import DriftRequest, OceanCurrentGrid
 from core.contracts.drift_contract import (
     BackwardSimulationResult,
+    DriftCompatibilityTierEnum,
     DriftSimulationConfig,
     DriftTrajectory,
     IntegrationMethodEnum,
+    OceanDriftResult,
     OriginZoneSlice,
     ParticleState,
     ParticleStatusEnum,
     StokesDriftVector,
     TrajectoryStep,
+    VesselDriftCompatibility,
     WindVector,
 )
 from core.contracts.correlation_contract import (
@@ -97,6 +100,9 @@ __all__ = [
     "DriftTrajectory",
     "OriginZoneSlice",
     "BackwardSimulationResult",
+    "DriftCompatibilityTierEnum",
+    "VesselDriftCompatibility",
+    "OceanDriftResult",
     # Correlation contracts
     "VesselClassificationEnum",
     "AISCarriageRequirementStatusEnum",

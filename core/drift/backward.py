@@ -353,10 +353,15 @@ class BackwardTrajectorySimulator:
             spill_id = spill.spill_id
             centroid = spill.centroid_geo
             area_m2 = spill.area_sq_km * 1e6
+            geom_radius = (
+                float(spill.major_axis_m)
+                if spill.major_axis_m and spill.major_axis_m > 0.0
+                else math.sqrt(area_m2 / math.pi)
+            )
             sigma_0 = (
                 initial_radius_m
                 if initial_radius_m is not None
-                else max(200.0, min(5000.0, math.sqrt(area_m2 / math.pi)))
+                else max(200.0, min(5000.0, geom_radius))
             )
         elif isinstance(spill, GeoPoint):
             spill_id = "SPILL_001"
