@@ -95,10 +95,19 @@ def inject_oil_slicks(
             min_r, max_r = cr, cr
             min_c, max_c = cc, cc
 
+        # Calculate boundary polygon vertices (32 vertices around the ellipse)
+        t_vals = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+        ell_y = major_a * np.cos(t_vals)
+        ell_x = minor_b * np.sin(t_vals)
+        poly_rows = np.clip(np.round(cr + ell_y * np.cos(theta) - ell_x * np.sin(theta)), 0, h - 1).astype(int)
+        poly_cols = np.clip(np.round(cc + ell_y * np.sin(theta) + ell_x * np.cos(theta)), 0, w - 1).astype(int)
+        polygon_pixels = [[int(r), int(c)] for r, c in zip(poly_rows, poly_cols)]
+
         ground_truth.append({
             "slick_id": f"SLICK_{idx + 1:03d}",
             "center_pixel": [cr, cc],
             "pixel_bbox": [min_r, min_c, max_r, max_c],
+            "polygon_pixels": polygon_pixels,
             "major_axis_px": major_a,
             "minor_axis_px": minor_b,
             "rotation_deg": slick.rotation_deg,
@@ -247,3 +256,28 @@ def inject_coastal_land(
     vh_raster[land_mask] = land_vh[land_mask]
 
     return vv_raster, vh_raster, land_mask
+
+
+def create_slick_mask(slick_info: Dict[str, Any], shape: Tuple[int, int]) -> np.ndarray:
+    """Generate a 2D boolean mask for an oil slick annotation in raster pixel coordinates.
+
+    Args:
+        slick_info: Dictionary containing 'center_pixel', 'major_axis_px',
+                    'minor_axis_px', and 'rotation_deg'.
+        shape: Raster dimensions (height, width).
+
+    Returns:
+        2D boolean NumPy array where True indicates the slick core region.
+    """
+    h, w = shape
+    cr, cc = slick_info["center_pixel"]
+    major_a = max(1, slick_info["major_axis_px"])
+    minor_b = max(1, slick_info["minor_axis_px"])
+    theta = np.radians(slick_info.get("rotation_deg", 0.0))
+
+    y_grid, x_grid = np.mgrid[0:h, 0:w]
+    dy = y_grid - cr
+    dx = x_grid - cc
+    rot_y = dy * np.cos(theta) + dx * np.sin(theta)
+    rot_x = -dy * np.sin(theta) + dx * np.cos(theta)
+    return (((rot_y / major_a) ** 2 + (rot_x / minor_b) ** 2) <= 1.0).astype(bool)

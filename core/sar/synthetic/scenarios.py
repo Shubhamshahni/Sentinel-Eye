@@ -1,5 +1,8 @@
 """Canonical synthetic SAR surveillance scenarios for testing and evaluation."""
 
+from pathlib import Path
+from typing import Dict, Optional, Union
+
 from core.contracts.sar_contract import (
     OilSlickFeatureConfig,
     SyntheticSceneConfig,
@@ -116,3 +119,75 @@ def get_coastal_patrol_scenario() -> SyntheticSceneConfig:
         has_land=True,
         seed=101,
     )
+
+
+def materialize_canonical_scenarios(
+    output_base_dir: "Optional[Union[str, Path]]" = None,
+) -> "Dict[str, Path]":
+    """Generate and materialize canonical synthetic SAR scenarios to disk.
+
+    Executes the complete synthetic pipeline for each canonical scenario:
+    1. Synthetic SAR generation (SyntheticSARSceneGenerator)
+    2. SAR preprocessing (SyntheticSARPreprocessor)
+    3. ARD packaging (AnalysisReadySARScene)
+    4. NPZ + JSON serialization (bands.npz, metadata.json, ground_truth.json)
+    5. False-color 8-bit RGB preview generation (preview.png)
+
+    Args:
+        output_base_dir: Target root directory (defaults to 'data/sample/sar').
+
+    Returns:
+        Dict mapping scenario key to destination directory Path.
+    """
+    from pathlib import Path
+    from core.sar.ard import AnalysisReadySARScene
+    from core.sar.preprocessing.pipeline import SyntheticSARPreprocessor
+    from core.sar.preview import SARPreviewGenerator
+    from core.sar.synthetic.generator import SyntheticSARSceneGenerator
+
+    if output_base_dir is None:
+        base_dir = Path("data/sample/sar")
+    else:
+        base_dir = Path(output_base_dir)
+
+    base_dir.mkdir(parents=True, exist_ok=True)
+    preprocessor = SyntheticSARPreprocessor()
+
+    scenarios = {
+        "strait_of_malacca_spill": get_strait_of_malacca_scenario(),
+        "coastal_patrol": get_coastal_patrol_scenario(),
+    }
+
+    results: Dict[str, Path] = {}
+
+    for scenario_name, config in scenarios.items():
+        scenario_dir = base_dir / scenario_name
+        scenario_dir.mkdir(parents=True, exist_ok=True)
+
+        # 1. Generate synthetic raw scene
+        raw_scene = SyntheticSARSceneGenerator.generate(config)
+
+        # 2. Run preprocessing pipeline
+        prep_result = preprocessor.process(raw_scene)
+
+        # 3. Create Analysis-Ready SAR Scene
+        ard_scene = AnalysisReadySARScene.from_preprocessed(prep_result)
+
+        # 4. Serialize bands.npz, metadata.json, and ground_truth.json
+        ard_scene.save(scenario_dir)
+
+        # 5. Generate and persist 8-bit false-color preview PNG
+        preview_file = scenario_dir / "preview.png"
+        SARPreviewGenerator.save_preview_png(ard_scene, preview_file)
+
+        results[scenario_name] = scenario_dir
+
+    return results
+
+
+if __name__ == "__main__":
+    import sys
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else None
+    paths = materialize_canonical_scenarios(out_dir)
+    for name, path in paths.items():
+        print(f"Materialized {name} -> {path}")

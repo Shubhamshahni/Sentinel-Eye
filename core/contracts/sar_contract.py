@@ -125,6 +125,11 @@ class SyntheticGroundTruth(BaseModel):
     vessel_targets: List[Dict[str, Any]] = Field(default_factory=list, description="Ground truth vessel annotations")
     oil_slicks: List[Dict[str, Any]] = Field(default_factory=list, description="Ground truth oil slick annotations")
     has_land: bool = Field(default=False, description="Whether land is present in scene")
+    is_simulated: bool = Field(default=True, description="Flag indicating simulated/synthetic ground truth")
+    simulation_disclaimer: str = Field(
+        default="SYNTHETIC GROUND TRUTH: Annotations generated synthetically for training and validation.",
+        description="Explicit simulation disclaimer",
+    )
 
 
 class SyntheticRawSARScene(BaseModel):

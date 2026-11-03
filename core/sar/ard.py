@@ -258,6 +258,38 @@ class AnalysisReadySARScene(BaseModel):
 
         return patch
 
+    def to_tensor_array(
+        self,
+        normalized: bool = True,
+    ) -> np.ndarray:
+        """Stack bands into a (C, H, W) float32 NumPy array ready for PyTorch ingestion.
+
+        Args:
+            normalized: If True, uses normalized bands strictly bounded in [0.0, 1.0].
+                        If False, uses calibrated decibel bands.
+
+        Returns:
+            Contiguous (3, H, W) np.float32 array.
+        """
+        if normalized:
+            bands_to_use = []
+            for name, alias in [
+                ("VV_normalized", "VV_dB_norm"),
+                ("VH_normalized", "VH_dB_norm"),
+                ("ratio_normalized", "ratio_dB_norm"),
+            ]:
+                if name in self.bands:
+                    bands_to_use.append(self.bands[name])
+                elif alias in self.bands:
+                    bands_to_use.append(self.bands[alias])
+                else:
+                    raise KeyError(f"Normalized band '{name}' not found in ARD bands.")
+        else:
+            bands_to_use = [self.bands["VV_dB"], self.bands["VH_dB"], self.bands["ratio_dB"]]
+
+        stacked = np.stack([np.asarray(b, dtype=np.float32) for b in bands_to_use], axis=0)
+        return np.ascontiguousarray(stacked)
+
     def to_ard_metadata(self) -> ARDMetadata:
         """Return standardized ARD metadata contract representation."""
         return ARDMetadata(
@@ -323,6 +355,18 @@ class AnalysisReadySARScene(BaseModel):
         with open(json_file, "w", encoding="utf-8") as f:
             json.dump(meta_payload, f, indent=2)
 
+        # 3. Save dedicated ground_truth.json if ground truth annotations exist
+        if self.ground_truth is not None:
+            gt_file = dir_p / "ground_truth.json"
+            gt_payload = self.ground_truth.model_dump(mode="json")
+            if self.is_simulated:
+                gt_payload["is_simulated"] = True
+                gt_payload["simulation_disclaimer"] = (
+                    "SYNTHETIC GROUND TRUTH: Annotations generated synthetically for training and validation."
+                )
+            with open(gt_file, "w", encoding="utf-8") as f:
+                json.dump(gt_payload, f, indent=2)
+
         return dir_p
 
     @classmethod
@@ -359,7 +403,11 @@ class AnalysisReadySARScene(BaseModel):
             scene_metadata = SARSceneMetadata(**meta_payload["scene_metadata"])
 
         ground_truth = None
-        if "ground_truth" in meta_payload and meta_payload["ground_truth"]:
+        gt_file = dir_p / "ground_truth.json"
+        if gt_file.exists():
+            with open(gt_file, "r", encoding="utf-8") as f:
+                ground_truth = SyntheticGroundTruth(**json.load(f))
+        elif "ground_truth" in meta_payload and meta_payload["ground_truth"]:
             ground_truth = SyntheticGroundTruth(**meta_payload["ground_truth"])
 
         return cls(
@@ -422,10 +470,13 @@ class AnalysisReadySARScene(BaseModel):
         # Include normalized ML-ready bands if present
         if hasattr(result, "vv_normalized") and result.vv_normalized is not None:
             bands["VV_normalized"] = np.asarray(result.vv_normalized, dtype=np.float32)
+            bands["VV_dB_norm"] = bands["VV_normalized"]
         if hasattr(result, "vh_normalized") and result.vh_normalized is not None:
             bands["VH_normalized"] = np.asarray(result.vh_normalized, dtype=np.float32)
+            bands["VH_dB_norm"] = bands["VH_normalized"]
         if hasattr(result, "ratio_normalized") and result.ratio_normalized is not None:
             bands["ratio_normalized"] = np.asarray(result.ratio_normalized, dtype=np.float32)
+            bands["ratio_dB_norm"] = bands["ratio_normalized"]
 
         return cls(
             scene_id=scene_id,

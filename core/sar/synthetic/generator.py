@@ -85,6 +85,11 @@ class SyntheticSARSceneGenerator:
             s_lat, s_lon = pixel_to_geo_func(sr, sc)
             slick["center_lat"] = round(s_lat, 6)
             slick["center_lon"] = round(s_lon, 6)
+            if "polygon_pixels" in slick:
+                slick["polygon_geo"] = [
+                    [round(pixel_to_geo_func(pr, pc)[0], 6), round(pixel_to_geo_func(pr, pc)[1], 6)]
+                    for pr, pc in slick["polygon_pixels"]
+                ]
 
         ground_truth = SyntheticGroundTruth(
             scene_id=config.scene_id,
