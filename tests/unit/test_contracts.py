@@ -19,6 +19,7 @@ from core.contracts import (
     SARTile,
     TimestampRange,
     VesselDetection,
+    VesselDetectionResult,
 )
 
 
@@ -302,11 +303,43 @@ def test_vessel_detection_contract():
         location=GeoPoint(lat=1.35, lon=104.12),
         estimated_length_m=180.0,
         estimated_width_m=28.0,
+        center_pixel=(140.0, 365.0),
+        estimated_heading_deg=65.0,
+        peak_vv_db=3.5,
+        peak_vh_db=-2.5,
+        rcs_contrast_db=18.5,
+        pixel_count=85,
+        explainability_flags=["High RCS contrast", "Strong depolarization"],
     )
     assert det.confidence == 0.94
     assert det.location.lat == 1.35
+    assert det.center_pixel == (140.0, 365.0)
+    assert det.estimated_heading_deg == 65.0
+    assert det.is_simulated_ground_truth is False
     dumped = det.model_dump()
     assert dumped["detection_id"] == "DET_20261103_001"
+    assert dumped["rcs_contrast_db"] == 18.5
+
+
+def test_vessel_detection_result_contract():
+    """Verify VesselDetectionResult container validation."""
+    det = VesselDetection(
+        detection_id="VESSEL_001",
+        confidence=0.88,
+        bbox=(100.0, 100.0, 110.0, 110.0),
+        location=GeoPoint(lat=1.25, lon=103.85),
+    )
+    res = VesselDetectionResult(
+        scene_id="SCENE_TEST_001",
+        vessels=[det],
+        total_vessels_detected=1,
+        execution_time_ms=35.5,
+        algorithm_name="Adaptive-DualPol-CFAR-Detector",
+        ocean_clutter_stats={"clutter_mean_vh": -22.5},
+    )
+    assert res.total_vessels_detected == 1
+    assert res.vessels[0].detection_id == "VESSEL_001"
+    assert res.is_simulated_ground_truth is False
 
 
 def test_oil_spill_polygon_contract():

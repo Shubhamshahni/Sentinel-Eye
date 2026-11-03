@@ -9,7 +9,7 @@
 
 ## Phase 3 Streamlined Plan Breakdown (Budget: ~1.75 hrs)
 - [x] 03-01: Oil Slick Detection, Segmentation & Physical Characterization (Wave 1, Completed)
-- [ ] 03-02: SAR Vessel Target Detection, Localization & Dimension Extraction (Wave 1, Est: ~35 min)
+- [x] 03-02: SAR Vessel Target Detection, Localization & Dimension Extraction (Wave 1, Completed)
 - [ ] 03-03: Visual Overlays, Ground-Truth Evaluation & Phase 4 Export Pipeline (Wave 2, Est: ~30 min)
 
 ## Completed Phases
@@ -36,4 +36,4 @@
 - **Visual Overlays:** Render high-visibility detection contours and bounding boxes atop false-color RGB SAR previews using Pillow.
 
 ## Next Action
-Plan 03-01 complete and verified (9 new tests, 124 passing unit tests). Await review before proceeding to Plan 03-02 (SAR Vessel Target Detection, Localization & Dimension Extraction).
+Plan 03-02 complete and verified (9 new tests, 134 passing unit tests). Await review before proceeding to Plan 03-03 (Visual Overlays, Ground-Truth Evaluation & Phase 4 Export Pipeline).

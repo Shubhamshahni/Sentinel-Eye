@@ -5,10 +5,14 @@ from core.contracts.detection_contract import (
     OilSpillPolygon,
     OilSpillSeverityEnum,
     VesselDetection,
+    VesselDetectionResult,
 )
 from core.detection.oil_spill import (
     OilSpillSegmenter,
     extract_polygon_vertices,
+)
+from core.detection.vessel import (
+    VesselDetector,
 )
 
 __all__ = [
@@ -17,5 +21,7 @@ __all__ = [
     "OilSpillPolygon",
     "OilSpillSeverityEnum",
     "OilSpillDetectionResult",
+    "VesselDetector",
     "VesselDetection",
+    "VesselDetectionResult",
 ]

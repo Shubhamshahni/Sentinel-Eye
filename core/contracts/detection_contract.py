@@ -20,7 +20,7 @@ class OilSpillSeverityEnum(str, Enum):
 
 
 class VesselDetection(BaseModel):
-    """Deep learning vessel candidate detection from SAR imagery."""
+    """Deep learning and radar vessel candidate detection from SAR imagery."""
 
     detection_id: str = Field(..., description="Unique detection instance identifier")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Detection confidence probability [0.0 - 1.0]")
@@ -33,6 +33,47 @@ class VesselDetection(BaseModel):
     estimated_width_m: Optional[float] = Field(default=None, gt=0.0, description="Estimated vessel width in meters")
     scene_id: Optional[str] = Field(default=None, description="Source SAR scene identifier")
 
+    # Extended physical & explainability attributes (Plan 03-02)
+    center_pixel: Optional[Tuple[float, float]] = Field(
+        default=None,
+        description="Sub-pixel centroid coordinates (row, col)",
+    )
+    estimated_heading_deg: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        lt=360.0,
+        description="Estimated vessel orientation in degrees [0, 360) from North",
+    )
+    peak_vv_db: Optional[float] = Field(
+        default=None,
+        description="Peak backscatter in co-pol VV channel in dB",
+    )
+    peak_vh_db: Optional[float] = Field(
+        default=None,
+        description="Peak backscatter in cross-pol VH channel in dB",
+    )
+    rcs_contrast_db: Optional[float] = Field(
+        default=None,
+        description="RCS contrast elevation above ambient ocean clutter in dB",
+    )
+    pixel_count: int = Field(
+        default=1,
+        ge=1,
+        description="Number of connected pixels belonging to target cluster",
+    )
+    detection_time: Optional[datetime] = Field(
+        default=None,
+        description="UTC observation timestamp of detected vessel",
+    )
+    explainability_flags: List[str] = Field(
+        default_factory=list,
+        description="List of physical reasoning criteria justifying detection and confidence",
+    )
+    is_simulated_ground_truth: bool = Field(
+        default=False,
+        description="Flag explicitly distinguishing algorithmic detections (False) from ground truth (True)",
+    )
+
     @field_validator("detection_id")
     @classmethod
     def validate_detection_id(cls, v: str) -> str:
@@ -40,6 +81,27 @@ class VesselDetection(BaseModel):
         if not v:
             raise ValueError("detection_id cannot be empty")
         return v
+
+
+class VesselDetectionResult(BaseModel):
+    """Aggregate result container for vessel target detection on a SAR scene."""
+
+    scene_id: str = Field(..., description="Source SAR scene granule identifier")
+    vessels: List[VesselDetection] = Field(default_factory=list, description="List of detected vessel targets")
+    total_vessels_detected: int = Field(default=0, ge=0, description="Total count of detected vessels")
+    execution_time_ms: float = Field(default=0.0, ge=0.0, description="Pipeline processing latency in milliseconds")
+    algorithm_name: str = Field(
+        default="Adaptive-DualPol-CFAR-Detector",
+        description="Name of the vessel detection algorithm employed",
+    )
+    ocean_clutter_stats: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Estimated ambient sea clutter summary statistics (mean_vv_db, mean_vh_db, etc.)",
+    )
+    is_simulated_ground_truth: bool = Field(
+        default=False,
+        description="Explicit demarcation indicating algorithmic output vs synthetic ground truth",
+    )
 
 
 class OilSpillPolygon(BaseModel):

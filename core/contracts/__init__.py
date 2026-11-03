@@ -12,6 +12,7 @@ from core.contracts.detection_contract import (
     OilSpillPolygon,
     OilSpillSeverityEnum,
     VesselDetection,
+    VesselDetectionResult,
 )
 from core.contracts.sar_contract import (
     OilSlickFeatureConfig,
@@ -53,6 +54,7 @@ __all__ = [
     "DriftRequest",
     # Detection contracts
     "VesselDetection",
+    "VesselDetectionResult",
     "OilSpillPolygon",
     "OilSpillSeverityEnum",
     "OilSpillDetectionResult",
