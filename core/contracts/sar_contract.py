@@ -13,6 +13,21 @@ class SARProductType(str, Enum):
 
     GRD = "GRD"  # Ground Range Detected
     SLC = "SLC"  # Single Look Complex
+    ARD = "ARD"  # Analysis Ready Data
+
+
+class ARDMetadata(BaseModel):
+    """Metadata contract for an Analysis-Ready Data (ARD) SAR product."""
+
+    scene_id: str = Field(..., description="Unique SAR granule or ARD identifier")
+    acquisition_time: datetime = Field(..., description="UTC acquisition timestamp")
+    crs: str = Field(default="EPSG:4326", description="Coordinate Reference System")
+    bbox: BoundingBox = Field(..., description="Geographic bounding box")
+    shape: Tuple[int, int] = Field(..., description="Raster dimensions (height, width)")
+    pixel_spacing: float = Field(default=10.0, gt=0.0, description="Spatial resolution in meters")
+    band_names: List[str] = Field(default_factory=list, description="Available raster bands")
+    band_stats: Dict[str, Dict[str, float]] = Field(default_factory=dict, description="Summary statistics per band")
+    is_simulated: bool = Field(default=True, description="Flag indicating synthetic or operational data")
 
 
 class SARSceneMetadata(BaseModel):
