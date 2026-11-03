@@ -231,3 +231,112 @@ class DriftTrajectory(BaseModel):
                 "disclaimer": self.disclaimer,
             },
         }
+
+
+class OriginZoneSlice(BaseModel):
+    """Discrete snapshot of a reconstructed possible source-origin region at a specific lookback horizon."""
+
+    lookback_hours: float = Field(..., ge=0.0, description="Elapsed lookback time in hours (e.g. 1.0, 2.0, 6.0, 12.0, 24.0)")
+    timestamp: datetime = Field(..., description="UTC valid timestamp of possible origin snapshot (T_sar - lookback)")
+    centroid: GeoPoint = Field(..., description="Reconstructed possible source-origin centroid coordinate")
+    uncertainty_radius_m: float = Field(..., ge=0.0, description="Probable origin uncertainty radius sigma_origin in meters")
+    boundary_polygon_coords: Optional[List[List[float]]] = Field(
+        default=None,
+        description="GeoJSON polygon ring coordinates [[lon, lat], ...] enclosing the possible release corridor",
+    )
+    label: str = Field(
+        default="POSSIBLE_SOURCE_ORIGIN_REGION",
+        description="Strict oceanographic designation; never 'VERIFIED_LOCATION'",
+    )
+
+    def to_geojson_feature(self) -> Dict[str, Any]:
+        """Convert origin slice into an RFC 7946 GeoJSON Polygon Feature."""
+        coords = self.boundary_polygon_coords or []
+        # Ensure closed ring
+        if coords and coords[0] != coords[-1]:
+            coords = list(coords) + [coords[0]]
+
+        return {
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [coords] if coords else [],
+            },
+            "properties": {
+                "lookback_hours": self.lookback_hours,
+                "timestamp": self.timestamp.isoformat(),
+                "centroid": {"lat": self.centroid.lat, "lon": self.centroid.lon},
+                "uncertainty_radius_m": self.uncertainty_radius_m,
+                "label": self.label,
+            },
+        }
+
+
+class BackwardSimulationResult(BaseModel):
+    """Aggregate result container for deterministic backward trajectory simulation and source origin reconstruction."""
+
+    spill_id: str = Field(..., description="Associated detected oil spill identifier")
+    detection_time: datetime = Field(..., description="SAR scene acquisition timestamp (time of radar observation)")
+    lookback_hours: float = Field(..., gt=0.0, description="Total simulation lookback horizon in hours")
+    trajectory: DriftTrajectory = Field(..., description="Deterministic reverse-time drift trajectory")
+    origin_zones: List[OriginZoneSlice] = Field(
+        default_factory=list,
+        description="Discrete time slices of possible source-origin uncertainty zones",
+    )
+    initial_slick_radius_m: float = Field(
+        ...,
+        ge=0.0,
+        description="Initial detected slick footprint equivalent radius sigma_0 in meters",
+    )
+    effective_diffusivity_m2s: float = Field(
+        default=2.0,
+        ge=0.0,
+        description="Effective turbulent dispersion coefficient D_eff in m^2/s used for origin-cone growth",
+    )
+    fallback_synthetic_used: bool = Field(
+        default=False,
+        description="True if offline synthetic current grid was generated due to missing/disjoint real CMEMS observations",
+    )
+    data_source: str = Field(
+        default="CMEMS_HYDRODYNAMIC_FIELD",
+        description="Hydrodynamic current field source identifier",
+    )
+    is_synthetic: bool = Field(default=True, description="Flag indicating synthetic demonstration provenance")
+    provenance: str = Field(default="SYNTHETIC_SIMULATION", description="Provenance metadata string")
+    disclaimer: str = Field(
+        default=(
+            "SCIENTIFIC NOTICE: Reconstructed positions represent mathematically projected possible source-origin regions "
+            "based on deterministic numerical advection. They do not constitute verified historical locations or evidence "
+            "of deliberate discharge. Time-reversal of chaotic hydrodynamic fields cannot recover unobserved sub-grid turbulence."
+        ),
+        description="Oceanographic limitations and presumption of innocence notice",
+    )
+
+    def get_origin_at_lookback(self, hours: float) -> Optional[OriginZoneSlice]:
+        """Find the origin zone slice closest to the requested lookback duration in hours."""
+        if not self.origin_zones:
+            return None
+        return min(self.origin_zones, key=lambda z: abs(z.lookback_hours - hours))
+
+    def to_geojson_feature_collection(self) -> Dict[str, Any]:
+        """Export backward trajectory and origin zone slices as an RFC 7946 FeatureCollection."""
+        features = [self.trajectory.to_geojson_feature()]
+        for zone in self.origin_zones:
+            features.append(zone.to_geojson_feature())
+
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "properties": {
+                "spill_id": self.spill_id,
+                "detection_time": self.detection_time.isoformat(),
+                "lookback_hours": self.lookback_hours,
+                "initial_slick_radius_m": self.initial_slick_radius_m,
+                "fallback_synthetic_used": self.fallback_synthetic_used,
+                "data_source": self.data_source,
+                "is_synthetic": self.is_synthetic,
+                "provenance": self.provenance,
+                "disclaimer": self.disclaimer,
+            },
+        }
+

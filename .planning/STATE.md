@@ -3,9 +3,9 @@
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 4 / 8
-- **Active Phase:** Phase 5: Ocean Drift Trajectory Simulation & Source Attribution (Plan 05-01 Executed & Verified -> Ready for Plan 05-02)
-- **Phase Status:** Plan 05-01 Complete (15 dedicated unit tests passing, 233 total unit tests passing in < 6s, 100 particles 24h simulation latency ~61ms on CPU)
-- **Remaining Development Budget:** ~4.4 hours preserved (~3.6 hours for Phases 6–8 after Phase 5)
+- **Active Phase:** Phase 5: Ocean Drift Trajectory Simulation & Source Attribution (Plans 05-01 & 05-02 Executed & Verified -> Ready for Plan 05-03)
+- **Phase Status:** Plans 05-01 & 05-02 Complete (24 dedicated unit tests passing, 242 total unit tests passing in < 6.5s, backward 50 particles 24h simulation latency ~15ms on CPU)
+- **Remaining Development Budget:** ~4.1 hours preserved (~3.4 hours for Phases 6–8 after Phase 5)
 - **Last Updated:** 2026-11-04
 
 ## Phase 5 Planning Summary (Refined with Scientific Safeguards)
@@ -13,7 +13,7 @@
   - Bilinear CMEMS current interpolation, configurable wind leeway ($\approx 3\%$ with deflection) & Stokes drift ($\approx 1.2\%$).
   - Forward Euler & RK2 integrators with metric-to-degree rate conversion, forward-only random-walk diffusion.
   - Boundary exit handling and graceful missing data fallbacks with explicit synthetic provenance tagging.
-- [ ] 05-02: Backward Trajectory & Source Origin Reconstruction (Wave 2, Planned ~20 min)
+- [x] 05-02: Backward Trajectory & Source Origin Reconstruction (Wave 2, Completed)
   - Deterministic reverse-time advection ($\Delta t < 0$, $-\vec{V}$, stochastic diffusion strictly disabled).
   - Separately calculated expanding origin uncertainty envelope ($\sigma_{\text{origin}}(t) = \sqrt{\sigma_0^2 + 2 D \Delta t}$).
   - All reconstructed coordinates designated as "possible source-origin regions" (never verified historical locations).
@@ -86,8 +86,17 @@
   - 10x-40x vectorized performance boost: 100 particles over 24h (145 steps) completes in ~61 ms on CPU (well below 200 ms threshold).
 - **Comprehensive Unit Testing:** 15 dedicated unit tests covering bilinear precision, wind rotation, Stokes drift, coordinate rate fidelity, RK2 vortex convergence, diffusion growth, boundary termination, and GeoJSON serialization.
 
+## Key Architectural Achievements for Phase 5 (Plan 05-02)
+- **Deterministic Reverse-Time Advection (`BackwardTrajectorySimulator`):** Inverts time stepping ($\Delta t_{\text{rev}} = -\Delta t$) and surface velocity fields with Runge-Kutta 2nd Order (RK2) advection, moving backward from SAR observation time $T_{\text{SAR}}$.
+- **Strict Prohibition of Stochastic Diffusion Reversal:** Stochastic random-walk diffusion is strictly disabled during reverse-time advection to prevent unphysical numerical entropy reversal.
+- **Separately Calculated Expanding Origin Uncertainty Cone:** Probable source corridor expands forward-in-uncertainty as lookback time increases according to the approved formulation $\sigma_{\text{origin}}(t) = \sqrt{\sigma_0^2 + 2 D_{\text{eff}} t}$, with $\sigma_0 = \sqrt{A / \pi}$ derived from Phase 3 `OilSpillPolygon` surface area.
+- **Designation as Possible Source-Origin Regions:** All backward trajectory steps and discretized origin snapshots (at $-1\text{h}, -2\text{h}, -4\text{h}, -6\text{h}, -12\text{h}, -24\text{h}$) are strictly labeled as `POSSIBLE_SOURCE_ORIGIN_REGION` with mandatory oceanographic notice disclaimers embedded in all contracts and exports.
+- **Numerical Loop Closure Consistency:** 12-hour forward followed by 12-hour backward integration in a stationary deterministic velocity field achieves $< 20.0\text{ m}$ (0.0 m) closure error, formally documented as an algorithm implementation consistency check (does not validate real chaotic ocean dynamics).
+- **Graceful CMEMS Disjoint Fallback & Provenance Honesty:** Automatically instantiates local synthetic current grids when detected spills are disjoint from available NetCDF datasets, explicitly tagging `fallback_synthetic_used = True`, `data_source = "SYNTHETIC_OFFLINE_FALLBACK"`, and `is_synthetic = True`.
+- **High-Performance CPU Latency:** 50-particle backward advection over 24 hours (145 steps) executes in ~15 ms on CPU (10x faster than the 150 ms NFR-1 threshold).
+
 ## Next Action
-Plan 05-01 completed and verified. STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 05-02 (Backward Trajectory & Source Origin Reconstruction).
+Plan 05-02 completed and verified. STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 05-03 (Vessel Track Compatibility Scoring & Export Pipeline).
 
 ## Key Architectural Achievements for Phase 3
 - **Unified Pipeline Orchestration:** `SARDetectorPipeline` coordinates oil slick segmentation and vessel detection in < 100 ms on CPU, computing great-circle distances and spatial proximity between detected vessels and oil slicks.
