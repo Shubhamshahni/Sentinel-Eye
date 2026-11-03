@@ -2,13 +2,13 @@
 
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
-- **Completed Phases:** 5 / 8
-- **Active Phase:** Phase 6: FastAPI Backend Services & Geospatial Persistence (Phase 6 Planned -> Ready for Plan 06-01 Execution)
-- **Phase Status:** Phase 6 Plans 06-01, 06-02, 06-03 created and verified; ready for execution
-- **Remaining Development Budget:** ~3.4 hours preserved (~1.25 hours for Phase 6, ~2.15 hours for Phases 7 & 8)
+- **Completed Phases:** 6 / 8
+- **Active Phase:** Phase 6 Completed (Phase 6 Backend API & Storage 100% verified; ready for Phase 7 Frontend Dashboard)
+- **Phase Status:** Phase 6 complete (Plans 06-01, 06-02, 06-03 executed and verified; 46 Phase 6 tests passing, full suite 287 tests passing)
+- **Remaining Development Budget:** ~2.15 hours preserved for Phases 7 & 8
 - **Last Updated:** 2026-11-04
 
-## Phase 6 Planning Summary (Backend API & Geospatial Persistence - Refined)
+## Phase 6 Execution Summary (Backend API & Geospatial Persistence - Complete)
 - [x] 06-01: Storage Repository & Unified Investigation Orchestrator (Wave 1, Completed)
   - SQLite metadata catalog (`data/investigations.db`) using Python built-in `sqlite3` for fast indexing, status tracking (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`), and summary metrics.
   - File-based investigation bundle (`data/investigations/<id>/`) storing full JSON manifests, RFC 7946 GeoJSON layers, and false-color PNG overlays.
@@ -26,11 +26,13 @@
   - RFC 7946 GeoJSON FeatureCollection streaming with `Content-Type: application/geo+json`.
   - False-color preview and detection overlay PNG streaming endpoints (`image/png`).
   - Comprehensive unit test suites (`tests/unit/test_api_schemas.py`, `tests/unit/test_modular_routers.py`): 19 dedicated tests passing in 0.14s; full test suite (287 tests) passing in 10.8s.
-- [ ] 06-03: Unified Investigation Endpoints, OpenAPI Contract, System Health & Verification (Wave 3, ~25 min)
-  - Unified investigation lifecycle endpoints: `POST /investigations/run`, `GET /investigations`, `GET /investigations/{id}`, layer downloads, image streaming, and deletion.
-  - Dynamic module readiness health check (`/api/v1/health`) inspecting all 5 domain engines and storage.
-  - OpenAPI specification polish with synthetic provenance disclaimers and presumption of innocence notices.
-  - Comprehensive integration test suite (`tests/integration/test_phase6_backend_api.py`) verifying full API lifecycle, staging failure cleanup, and Phase 8 PDF report data readiness.
+- [x] 06-03: Unified Investigation Endpoints, OpenAPI Contract, System Health & Verification (Wave 3, Completed)
+  - Unified investigation lifecycle endpoints: `POST /api/v1/investigations/run`, `GET /api/v1/investigations`, `GET /api/v1/investigations/{id}`, layer streaming (`all_detections`, `spills`, `vessels`, `correlated_vessels`, `dark_vessels`, `drift_trajectories`, `source_compatibility`), image streaming (`preview`, `detection_overlay`), and cascading deletion.
+  - Security controls preventing directory traversal across investigation IDs, layer names, and image names.
+  - Dynamic module readiness health check (`/api/v1/health`) inspecting operational status of SAR discovery, CFAR detection, AIS telemetry, CMEMS drift, and persistent storage.
+  - OpenAPI specification verified covering all 18 endpoints with synthetic provenance declarations and presumption of innocence notices.
+  - Comprehensive integration test suite (`tests/integration/test_phase6_backend_api.py`): 9 tests passing in 3.09s covering complete lifecycle, staging failure cleanup, conflict prevention, security traversal, and Phase 8 PDF readiness.
+  - Complete Phase 6 test suite: 46 dedicated tests passing in 6.90s.
 
 ## Phase 5 Execution Summary
 - [x] 05-01: Hydrodynamic Drift Engine & Numerical Particle Advection (Wave 1, Completed)

@@ -372,6 +372,34 @@ class InvestigationRepository:
         finally:
             conn.close()
 
+    def count_investigations(
+        self,
+        status: Optional[str] = None,
+        scene_id: Optional[str] = None,
+    ) -> int:
+        """Count total matching investigations in the SQLite catalog."""
+        conn = self._get_connection()
+        try:
+            query = "SELECT COUNT(*) FROM investigations"
+            params: List[Any] = []
+            conditions: List[str] = []
+
+            if status:
+                conditions.append("status = ?")
+                params.append(status.upper())
+            if scene_id:
+                conditions.append("scene_id = ?")
+                params.append(scene_id)
+
+            if conditions:
+                query += " WHERE " + " AND ".join(conditions)
+
+            cursor = conn.execute(query, params)
+            row = cursor.fetchone()
+            return row[0] if row else 0
+        finally:
+            conn.close()
+
     def get_investigation_record(self, investigation_id: str) -> Optional[Dict[str, Any]]:
         """Fetch the SQLite catalog record for a specific investigation."""
         conn = self._get_connection()

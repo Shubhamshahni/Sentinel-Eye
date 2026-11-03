@@ -29,6 +29,12 @@ from backend.app.schemas.drift_schema import (
     DriftSummaryResponse,
     VesselCompatibilitySummary,
 )
+from backend.app.schemas.investigation_schema import (
+    InvestigationCreateRequest,
+    InvestigationDetailResponse,
+    InvestigationListResponse,
+    InvestigationSummaryItem,
+)
 
 __all__ = [
     "STANDARD_SYNTHETIC_DISCLAIMER",
@@ -50,4 +56,8 @@ __all__ = [
     "DriftRunRequest",
     "VesselCompatibilitySummary",
     "DriftSummaryResponse",
+    "InvestigationCreateRequest",
+    "InvestigationSummaryItem",
+    "InvestigationListResponse",
+    "InvestigationDetailResponse",
 ]

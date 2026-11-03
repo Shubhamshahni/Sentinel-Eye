@@ -286,6 +286,7 @@ def get_drift_geojson(
     scene_service: SceneService = Depends(get_scene_service),
 ) -> Response:
     """Stream RFC 7946 GeoJSON FeatureCollection with application/geo+json MIME type."""
+    actual_layer = layer if isinstance(layer, str) else "drift_trajectories"
     scenario_key = scene_service._resolve_scenario_key(scene_id)
     cache_dir = _get_drift_cache_dir(scenario_key)
 
@@ -293,16 +294,16 @@ def get_drift_geojson(
         "drift_trajectories": "drift_trajectories.geojson",
         "source_compatibility": "source_compatibility.geojson",
     }
-    geojson_file = cache_dir / filename_map[layer]
+    geojson_file = cache_dir / filename_map[actual_layer]
 
     if not geojson_file.exists():
         raise ResourceNotFoundError(
-            f"GeoJSON layer '{layer}' not found for scenario '{scenario_key}'. Run drift simulation first."
+            f"GeoJSON layer '{actual_layer}' not found for scenario '{scenario_key}'. Run drift simulation first."
         )
 
     content = geojson_file.read_bytes()
     return Response(
         content=content,
         media_type="application/geo+json",
-        headers={"Content-Disposition": f'inline; filename="{scenario_key}_{layer}.geojson"'},
+        headers={"Content-Disposition": f'inline; filename="{scenario_key}_{actual_layer}.geojson"'},
     )
