@@ -14,6 +14,7 @@ from core.contracts.ais_contract import (
 )
 from core.contracts.cmems_contract import DriftRequest, OceanCurrentGrid
 from core.contracts.correlation_contract import (
+    AISCarriageRequirementStatusEnum,
     AISCorrelationMatch,
     AISCorrelationResult,
     CoverageEvidenceStatusEnum,
@@ -75,6 +76,7 @@ __all__ = [
     "DriftRequest",
     # Correlation contracts
     "VesselClassificationEnum",
+    "AISCarriageRequirementStatusEnum",
     "CoverageEvidenceStatusEnum",
     "AISCorrelationMatch",
     "DarkVesselReport",

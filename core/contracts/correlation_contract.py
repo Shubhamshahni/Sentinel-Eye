@@ -17,13 +17,31 @@ class VesselClassificationEnum(str, Enum):
     """Radar target with no AIS association within search radius; unconfirmed receiver coverage."""
 
     SUSPECTED_DARK_VESSEL = "SUSPECTED_DARK_VESSEL"
-    """Strong corroborating evidence: verified receiver coverage + SOLAS size (>20m / >300 GT) or high RCS."""
+    """Strong corroborating evidence: verified receiver coverage + confirmed statutory AIS carriage requirement."""
 
     UNVERIFIED_RADAR_TARGET = "UNVERIFIED_RADAR_TARGET"
     """Low-confidence radar detection (conf < 0.50) lacking AIS; flagged as possible sea clutter or small craft."""
 
     UNMATCHED_AIS_GHOST = "UNMATCHED_AIS_GHOST"
     """AIS transponder report present in scene footprint without corresponding radar detection."""
+
+
+class AISCarriageRequirementStatusEnum(str, Enum):
+    """Statutory AIS carriage requirement determination status.
+
+    Reflects legal obligations under international conventions (e.g. SOLAS Chapter V,
+    Regulation 19) or applicable coastal state regulations:
+    - MANDATORY: Confirmed statutory carriage requirement (e.g. verified passenger ship,
+      cargo vessel >= 300 GT on international voyages / >= 500 GT domestic, or regional mandate).
+    - EXEMPT: Confirmed statutory exemption (e.g. recreational craft, non-commercial vessel
+      under statutory tonnage thresholds without passenger service).
+    - UNDETERMINED: Undetermined. Radar sensors measure physical scattering (RCS, length, beam)
+      but cannot definitively ascertain gross tonnage, passenger status, or flag jurisdiction.
+    """
+
+    MANDATORY = "MANDATORY"
+    EXEMPT = "EXEMPT"
+    UNDETERMINED = "UNDETERMINED"
 
 
 class CoverageEvidenceStatusEnum(str, Enum):
@@ -127,6 +145,14 @@ class DarkVesselReport(BaseModel):
         description="Distance to nearest AIS transponder in meters",
     )
     classification: VesselClassificationEnum = Field(..., description="Calibrated classification tier")
+    carriage_requirement: AISCarriageRequirementStatusEnum = Field(
+        default=AISCarriageRequirementStatusEnum.UNDETERMINED,
+        description="Statutory AIS carriage requirement status (MANDATORY, EXEMPT, or UNDETERMINED)",
+    )
+    carriage_determination_notes: Optional[str] = Field(
+        default=None,
+        description="Diagnostic commentary explaining legal carriage status or basis of determination",
+    )
     coverage_evidence: CoverageEvidenceStatusEnum = Field(..., description="Evidence status of receiver coverage in the region")
     dark_confirmation_status: str = Field(..., description="Explicit confirmation status statement explaining coverage dependencies")
     classification_reasons: List[str] = Field(
@@ -297,6 +323,8 @@ class AISCorrelationResult(BaseModel):
                     "feature_type": "dark_vessel_candidate",
                     "sar_detection_id": d.sar_detection_id,
                     "classification": d.classification.value,
+                    "carriage_requirement": d.carriage_requirement.value,
+                    "carriage_determination_notes": d.carriage_determination_notes,
                     "sar_confidence": round(d.sar_confidence, 3),
                     "estimated_length_m": d.estimated_length_m,
                     "estimated_width_m": d.estimated_width_m,

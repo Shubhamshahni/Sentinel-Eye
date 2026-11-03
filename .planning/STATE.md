@@ -4,13 +4,13 @@
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 3 / 8
 - **Active Phase:** Phase 4: AIS Correlation & Dark Vessel Identification (Plan 04-02 Complete -> Ready for Plan 04-03)
-- **Phase Status:** Plan 04-02 Executed and Verified (39 automated Phase 4 unit tests passing, 194 total tests green)
-- **Remaining Development Budget:** ~5.4 hours preserved (~0.55 hours remaining for Phase 4)
+- **Phase Status:** Plan 04-02 Executed and Corrected per Review (23 automated correlation unit tests, 191 total unit tests, 197 total test suite passing)
+- **Remaining Development Budget:** ~5.3 hours preserved (~0.5 hours remaining for Phase 4)
 - **Last Updated:** 2026-11-04
 
 ## Phase 4 Execution Summary
 - [x] 04-01: AIS Ingestion Validation, Temporal Mismatch Gate & Track Interpolator (Wave 1, Completed)
-- [x] 04-02: Spatial-Kinematic Association & Dark Vessel Identification (Wave 2, Completed)
+- [x] 04-02: Spatial-Kinematic Association & Dark Vessel Identification (Wave 2, Completed & Corrected)
 - [ ] 04-03: Multi-Factor Suspicion Scoring, Polluter Ranking & Export Pipeline (Wave 3, Planned ~35 min)
 
 ## Phase 3 Execution Summary
@@ -52,17 +52,19 @@
 - **Comprehensive Verification:** 19 dedicated automated unit tests covering mismatch detection, angular wrapping, dead-reckoning cutoff, dynamic uncertainty, and synthetic independence.
 
 ## Key Architectural Achievements for Phase 4 (Plan 04-02)
-- **Spatial-Kinematic Bipartite Association:** `AISCorrelator` computes pairwise Haversine distance matrices and applies SciPy `linear_sum_assignment` (with greedy fallback) to enforce strict 1-to-1 matching, completely avoiding assigning one AIS track to multiple radar targets.
-- **Dynamic Uncertainty Gating:** Association distance gates dynamically scale with track uncertainty ($D_{\text{gate}} = D_{\text{max}} + \sigma_{\text{pos}}$), allowing legitimate dead-reckoning matches while rejecting distant targets.
-- **180° Radar Heading Ambiguity Resolution:** `compute_heading_ambiguity_delta` resolves the bidirectional bow-stern radar ambiguity against AIS COG/heading, correctly matching reciprocal orientations (e.g. 65° SAR vs 245° AIS with 0° delta) and providing confidence adjustments.
+- **Truthful Optimal Bipartite Association:** `AISCorrelator` uses the Kuhn-Munkres (Hungarian) algorithm via `scipy.optimize.linear_sum_assignment` on the thresholded distance cost matrix. Enforces strict 1-to-1 matching to globally minimize total assignment distance, raising explicit dependency errors rather than silently degrading to greedy heuristics.
+- **Dynamic Uncertainty Gating:** Association distance gates dynamically scale with track uncertainty ($D_{\text{gate}} = D_{\text{max}} + \sigma_{\text{pos}}$), accommodating dead-reckoning extrapolation while rejecting distant targets.
+- **180° Radar Heading Ambiguity Resolution:** `compute_heading_ambiguity_delta` resolves bidirectional radar axis ambiguity against AIS COG/heading, correctly matching reciprocal orientations (e.g. 65° SAR vs 245° AIS with 0° delta).
 - **Static Dimension Compatibility:** Evaluates dimension match ratios ($L_{\text{SAR}} / L_{\text{AIS}}$) where telemetry is available, distinguishing compatible vessels from severe physical discrepancies.
-- **Evidence-Calibrated 5-Tier Classification Hierarchy:**
-  - `COOPERATIVE_VESSEL`: Valid radar-AIS association meeting spatial and kinematic tolerances.
-  - `POTENTIAL_DARK_VESSEL`: Unassociated radar target with unconfirmed receiver coverage (`COVERAGE_UNAVAILABLE` or `KNOWN_DEAD_ZONE`) or non-SOLAS vessel size (< 20m).
-  - `SUSPECTED_DARK_VESSEL`: Unassociated radar target elevated ONLY when independent receiver coverage is verified adequate AND target meets statutory SOLAS AIS carriage thresholds (length >= 20m) or high RCS contrast (>= 10 dB).
-  - `UNVERIFIED_RADAR_TARGET`: Low-confidence radar detection (conf < 0.50) protected from false dark-vessel accusations against sea clutter.
-  - `UNMATCHED_AIS_GHOST`: AIS transponder localized within scene extent lacking radar detection (sub-threshold vessel, sea clutter masking, or AIS spoofing).
-- **Comprehensive Verification:** 20 dedicated unit tests covering 1-to-1 matching, heading ambiguity, dimension compatibility, dynamic uncertainty gating, evidence-calibrated classification, ghost identification, temporal mismatch protection, and latency (< 15ms for 20 SAR vs 50 AIS).
+- **Decoupled Legal Carriage Determination & Evidence-Calibrated Taxonomy:**
+  - `AISCarriageRequirementStatusEnum`: Explicitly distinguishes `MANDATORY`, `EXEMPT`, and `UNDETERMINED` carriage obligations.
+  - Radar measurements (dimensions and RCS contrast) reflect physical scattering and are NEVER conflated with statutory legal carriage mandates under SOLAS Reg V/19.
+  - 20-metre threshold is NOT presented as a universal SOLAS mandate.
+  - Unassociated radar targets with undetermined carriage remain `POTENTIAL_DARK_VESSEL` even with verified coverage, preventing unsupported legal accusations of transponder shutdown.
+  - `SUSPECTED_DARK_VESSEL` requires both verified adequate receiver coverage AND confirmed mandatory carriage obligations.
+  - `UNVERIFIED_RADAR_TARGET`: Protects low-confidence radar detections (conf < 0.50) from false accusations against sea clutter.
+  - `UNMATCHED_AIS_GHOST`: Flags AIS transponders within scene boundaries lacking radar detections (sub-threshold craft, clutter masking, or spoofing).
+- **Comprehensive Verification:** 23 dedicated unit tests covering Kuhn-Munkres Hungarian optimality vs greedy heuristics, heading ambiguity, dimension compatibility, dynamic uncertainty gating, undetermined carriage handling, RCS carriage independence, verified coverage safeguards, and processing latency (< 15ms for 20 SAR vs 50 AIS).
 
 ## Next Action
-Plan 04-02 completed and verified. Awaiting user review and authorization to proceed with Plan 04-03 (Multi-Factor Suspicion Scoring, Polluter Ranking & Export Pipeline).
+Plan 04-02 completed, reviewed, and corrected. Awaiting user authorization to proceed with Plan 04-03 (Multi-Factor Suspicion Scoring, Polluter Ranking & Export Pipeline).

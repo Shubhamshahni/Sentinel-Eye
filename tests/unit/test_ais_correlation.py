@@ -36,6 +36,7 @@ from core.contracts.ais_contract import (
     TemporalMismatchStatusEnum,
 )
 from core.contracts.correlation_contract import (
+    AISCarriageRequirementStatusEnum,
     AISCorrelationMatch,
     AISCorrelationResult,
     CoverageEvidenceStatusEnum,
@@ -243,6 +244,48 @@ def test_dynamic_uncertainty_gating():
     assert any("DEAD_RECKONING_EXTRAPOLATION" in f for f in res_expanded.matches[0].explainability_flags)
 
 
+def test_scipy_hungarian_optimal_assignment_vs_greedy():
+    """Verify optimal Kuhn-Munkres Hungarian assignment minimizes global distance.
+
+    Differentiates true SciPy linear_sum_assignment from a greedy nearest-neighbor heuristic:
+    - SAR 1 is close to AIS A (10m) and AIS B (15m).
+    - SAR 2 is close to AIS A (12m), but farther from AIS B (~30m).
+    - Greedy chooses (SAR 1 -> AIS A @ 10m), forcing (SAR 2 -> AIS B @ 30m) => total cost = 40m.
+    - Optimal Hungarian assigns (SAR 1 -> AIS B @ 15m) and (SAR 2 -> AIS A @ 12m) => total cost = 27m.
+    """
+    deg_per_m = 1.0 / 111320.0
+
+    # SAR 1 at origin
+    sar1 = make_sar_detection("SAR_01", lat=1.250000, lon=103.850000)
+
+    # AIS A at +10m North of SAR 1
+    ais_a = make_interpolated_ais(563000001, lat=1.250000 + 10.0 * deg_per_m, lon=103.850000)
+
+    # AIS B at +15m East of SAR 1
+    ais_b = make_interpolated_ais(563000002, lat=1.250000, lon=103.850000 + 15.0 * deg_per_m)
+
+    # SAR 2 at +10m North, -12m West of origin (exactly 12m West of AIS A)
+    sar2 = make_sar_detection(
+        "SAR_02",
+        lat=1.250000 + 10.0 * deg_per_m,
+        lon=103.850000 - 12.0 * deg_per_m,
+    )
+
+    correlator = AISCorrelator(max_association_distance_m=1200.0)
+    result = correlator.correlate(sar_detections=[sar1, sar2], interpolated_ais=[ais_a, ais_b])
+
+    assert result.cooperative_count == 2
+    m1 = result.get_match_by_sar_id("SAR_01")
+    m2 = result.get_match_by_sar_id("SAR_02")
+    assert m1 is not None
+    assert m2 is not None
+
+    # Hungarian optimal assignment: SAR_01 -> AIS_B (563000002) and SAR_02 -> AIS_A (563000001)
+    assert m1.mmsi == 563000002
+    assert m2.mmsi == 563000001
+    assert (m1.distance_m + m2.distance_m) < 30.0
+
+
 # ============================================================================
 # 3. Dimension Compatibility Tests
 # ============================================================================
@@ -331,16 +374,21 @@ def test_default_classification_potential_dark_when_coverage_unavailable():
     assert any("Dark-vessel status cannot be confirmed" in r for r in report.classification_reasons)
 
 
-def test_elevation_to_suspected_dark_only_with_verified_coverage():
-    """Verify elevation to SUSPECTED_DARK_VESSEL occurs ONLY when coverage is verified adequate."""
+def test_unknown_carriage_applicability_retains_potential_dark():
+    """Verify unassociated radar target with unknown carriage status remains POTENTIAL_DARK_VESSEL.
+
+    Scientific Safeguard: Tonnage, passenger status, and flag jurisdiction cannot be inferred from
+    radar imagery alone. Target must NOT be accused of being a suspected dark vessel on an unverified
+    legal assumption.
+    """
     sar = [
         make_sar_detection(
-            "DET_SOLAS_VESSEL",
+            "DET_LARGE_UNKNOWN",
             lat=1.2500,
             lon=103.8500,
             confidence=0.92,
-            length_m=150.0,  # >= 20m SOLAS threshold
-            rcs_contrast_db=25.0,  # >= 10 dB high RCS
+            length_m=150.0,
+            rcs_contrast_db=25.0,
         )
     ]
     correlator = AISCorrelator()
@@ -348,6 +396,71 @@ def test_elevation_to_suspected_dark_only_with_verified_coverage():
         sar_detections=sar,
         interpolated_ais=[],
         coverage_status=CoverageEvidenceStatusEnum.VERIFIED_ADEQUATE,
+        # Default vessel_carriage_requirements is None -> UNDETERMINED
+    )
+
+    assert result.potential_dark_count == 1
+    assert result.suspected_dark_count == 0
+
+    report = result.dark_vessels[0]
+    assert report.classification == VesselClassificationEnum.POTENTIAL_DARK_VESSEL
+    assert report.carriage_requirement == AISCarriageRequirementStatusEnum.UNDETERMINED
+    assert "POTENTIAL_NON_REPORTING" in report.dark_confirmation_status
+    assert "undetermined" in report.dark_confirmation_status
+    assert any("Statutory AIS carriage requirement is UNDETERMINED" in r for r in report.classification_reasons)
+
+
+def test_rcs_alone_cannot_establish_legal_carriage():
+    """Verify that elevated RCS contrast alone cannot establish mandatory legal carriage.
+
+    Scientific Safeguard: RCS contrast reflects physical structural radar backscatter (e.g. corner
+    reflectors, metallic bulkheads) and does NOT establish statutory carriage obligations under SOLAS.
+    """
+    sar = [
+        make_sar_detection(
+            "DET_HIGH_RCS",
+            lat=1.2500,
+            lon=103.8500,
+            confidence=0.95,
+            length_m=18.0,
+            rcs_contrast_db=32.0,  # Extremely high RCS contrast
+        )
+    ]
+    correlator = AISCorrelator()
+    result = correlator.correlate(
+        sar_detections=sar,
+        interpolated_ais=[],
+        coverage_status=CoverageEvidenceStatusEnum.VERIFIED_ADEQUATE,
+    )
+
+    # Must NOT elevate to suspected dark based on RCS alone
+    assert result.potential_dark_count == 1
+    assert result.suspected_dark_count == 0
+
+    report = result.dark_vessels[0]
+    assert report.classification == VesselClassificationEnum.POTENTIAL_DARK_VESSEL
+    assert report.carriage_requirement == AISCarriageRequirementStatusEnum.UNDETERMINED
+    assert any("RCS contrast and radar dimensions reflect physical scattering" in r for r in report.classification_reasons)
+
+
+def test_elevation_to_suspected_dark_with_verified_coverage_and_mandatory_carriage():
+    """Verify elevation to SUSPECTED_DARK_VESSEL occurs when coverage is verified AND carriage is mandatory."""
+    sar = [
+        make_sar_detection(
+            "DET_SOLAS_VESSEL",
+            lat=1.2500,
+            lon=103.8500,
+            confidence=0.92,
+            length_m=150.0,
+            rcs_contrast_db=25.0,
+        )
+    ]
+    correlator = AISCorrelator()
+    result = correlator.correlate(
+        sar_detections=sar,
+        interpolated_ais=[],
+        coverage_status=CoverageEvidenceStatusEnum.VERIFIED_ADEQUATE,
+        vessel_carriage_requirements={"DET_SOLAS_VESSEL": AISCarriageRequirementStatusEnum.MANDATORY},
     )
 
     assert result.suspected_dark_count == 1
@@ -355,24 +468,25 @@ def test_elevation_to_suspected_dark_only_with_verified_coverage():
 
     report = result.dark_vessels[0]
     assert report.classification == VesselClassificationEnum.SUSPECTED_DARK_VESSEL
+    assert report.carriage_requirement == AISCarriageRequirementStatusEnum.MANDATORY
     assert report.coverage_evidence == CoverageEvidenceStatusEnum.VERIFIED_ADEQUATE
     assert "CONFIRMED_NON_REPORTING" in report.dark_confirmation_status
-    assert any("SOLAS Chapter V" in r for r in report.classification_reasons)
+    assert any("confirmed mandatory statutory AIS carriage" in r for r in report.classification_reasons)
 
 
-def test_verified_coverage_small_craft_remains_potential():
-    """Verify small craft (<20m) remains POTENTIAL_DARK_VESSEL even with verified coverage.
+def test_verified_coverage_exempt_craft_remains_potential():
+    """Verify craft confirmed exempt from carriage remains POTENTIAL_DARK_VESSEL even with verified coverage.
 
-    Scientific Safeguard: Vessels below SOLAS threshold are not legally mandated to broadcast AIS.
+    Scientific Safeguard: Vessels with confirmed statutory exemption are not violating regulations.
     """
     sar = [
         make_sar_detection(
-            "DET_SMALL_SKIFF",
+            "DET_EXEMPT_VESSEL",
             lat=1.2500,
             lon=103.8500,
-            confidence=0.80,
-            length_m=12.0,  # < 20m
-            rcs_contrast_db=6.0,  # < 10 dB
+            confidence=0.85,
+            length_m=15.0,
+            rcs_contrast_db=8.0,
         )
     ]
     correlator = AISCorrelator()
@@ -380,15 +494,16 @@ def test_verified_coverage_small_craft_remains_potential():
         sar_detections=sar,
         interpolated_ais=[],
         coverage_status=CoverageEvidenceStatusEnum.VERIFIED_ADEQUATE,
+        vessel_carriage_requirements={"DET_EXEMPT_VESSEL": AISCarriageRequirementStatusEnum.EXEMPT},
     )
 
-    # Even with verified coverage, non-SOLAS vessels cannot be accused of deliberate shutdown
     assert result.potential_dark_count == 1
     assert result.suspected_dark_count == 0
     report = result.dark_vessels[0]
     assert report.classification == VesselClassificationEnum.POTENTIAL_DARK_VESSEL
-    assert "POTENTIAL_NON_REPORTING" in report.dark_confirmation_status
-    assert any("below mandatory SOLAS carriage threshold" in r for r in report.classification_reasons)
+    assert report.carriage_requirement == AISCarriageRequirementStatusEnum.EXEMPT
+    assert "EXEMPT_NON_REPORTING" in report.dark_confirmation_status
+    assert any("confirmed statutory exemption from AIS carriage" in r for r in report.classification_reasons)
 
 
 def test_known_dead_zone_retains_potential_dark():
