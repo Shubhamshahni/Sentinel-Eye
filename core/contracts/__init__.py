@@ -12,9 +12,14 @@ from core.contracts.detection_contract import (
     VesselDetection,
 )
 from core.contracts.sar_contract import (
+    OilSlickFeatureConfig,
     SARProductType,
     SARSceneMetadata,
     SARTile,
+    SyntheticGroundTruth,
+    SyntheticRawSARScene,
+    SyntheticSceneConfig,
+    VesselFeatureConfig,
 )
 from core.contracts.types import (
     BoundingBox,
@@ -33,6 +38,11 @@ __all__ = [
     "SARProductType",
     "SARSceneMetadata",
     "SARTile",
+    "VesselFeatureConfig",
+    "OilSlickFeatureConfig",
+    "SyntheticSceneConfig",
+    "SyntheticGroundTruth",
+    "SyntheticRawSARScene",
     # AIS contracts
     "AISRecord",
     "AISTrack",
