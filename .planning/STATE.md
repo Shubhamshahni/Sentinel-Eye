@@ -3,12 +3,12 @@
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Active Phase:** Phase 2 — Sentinel-1 SAR Preprocessing Engine
-- **Phase Status:** Phase 2 In Progress (Plan 02-01 Complete; Plan 02-02 Next)
+- **Phase Status:** Phase 2 In Progress (Plans 02-01 & 02-02 Complete; Plan 02-03 Next)
 - **Last Updated:** 2026-11-03
 
 ## Phase 2 Streamlined Plan Breakdown (Budget: ~2.8 hrs)
 - [x] 02-01: Realistic Synthetic SAR Scene & Feature Generation System (Wave 1, Completed)
-- [ ] 02-02: Practical Radar Preprocessing & Noise Reduction Engine (Wave 2, ~50 min)
+- [x] 02-02: Practical Radar Preprocessing & Noise Reduction Engine (Wave 2, Completed)
 - [ ] 02-03: Analysis-Ready Data (ARD), Georeferencing & Visual Previews (Wave 2, ~40 min)
 - [ ] 02-04: Phase 3 Readiness Verification & Essential Test Suite (Wave 3, ~30 min)
 

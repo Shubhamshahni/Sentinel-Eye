@@ -6,6 +6,13 @@ synthetic radar patch synthesis, and external Copernicus Data Space client contr
 
 from core.sar.client import CopernicusDataSpaceClient
 from core.sar.loader import LocalSARLoader
+from core.sar.preprocessing.base import (
+    PreprocessedSARResult,
+    SARPreprocessorConfig,
+    SARPreprocessorProtocol,
+    Sentinel1SafeAdapterStub,
+)
+from core.sar.preprocessing.pipeline import SyntheticSARPreprocessor
 from core.sar.synthetic.generator import SyntheticSARSceneGenerator
 from core.sar.validator import SARValidator
 
@@ -14,4 +21,9 @@ __all__ = [
     "LocalSARLoader",
     "CopernicusDataSpaceClient",
     "SyntheticSARSceneGenerator",
+    "SyntheticSARPreprocessor",
+    "SARPreprocessorConfig",
+    "SARPreprocessorProtocol",
+    "Sentinel1SafeAdapterStub",
+    "PreprocessedSARResult",
 ]
