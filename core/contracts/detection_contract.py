@@ -1,11 +1,22 @@
 """Future-proofing data contracts for AI detections and dark vessel correlation."""
 
 from datetime import datetime
+from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field, field_validator
 
 from core.contracts.ais_contract import AISRecord
 from core.contracts.types import GeoPoint
+
+
+class OilSpillSeverityEnum(str, Enum):
+    """Categorical severity levels for marine oil spill detections."""
+
+    HEAVY = "HEAVY"                      # Thick crude oil discharge, extreme capillary wave damping (>= 9 dB)
+    MODERATE = "MODERATE"                # Standard mineral/refined oil slick (6 - 9 dB damping)
+    LIGHT_SHEEN = "LIGHT_SHEEN"          # Thin hydrocarbon sheen (4 - 6 dB damping)
+    LOOK_ALIKE_SUSPECT = "LOOK_ALIKE_SUSPECT"  # Biogenic film / low-wind calm area (< 5.5 dB damping)
+    UNCERTAIN = "UNCERTAIN"              # Marginal contrast or ambiguous polarimetric signature
 
 
 class VesselDetection(BaseModel):
@@ -41,6 +52,56 @@ class OilSpillPolygon(BaseModel):
     detection_time: datetime = Field(..., description="UTC acquisition timestamp of the detected spill")
     scene_id: Optional[str] = Field(default=None, description="Source SAR scene identifier")
 
+    # Extended physical & explainability attributes (Plan 03-01)
+    centroid_geo: Optional[GeoPoint] = Field(
+        default=None,
+        description="WGS-84 geographic coordinate of slick center of mass",
+    )
+    pixel_bbox: Optional[Tuple[int, int, int, int]] = Field(
+        default=None,
+        description="Pixel bounding box in raster coordinates (min_row, min_col, max_row, max_col)",
+    )
+    mean_damping_db: Optional[float] = Field(
+        default=None,
+        description="Estimated average wave damping in dB below ambient ocean clutter",
+    )
+    max_damping_db: Optional[float] = Field(
+        default=None,
+        description="Peak wave damping in dB below ambient ocean clutter",
+    )
+    severity: str = Field(
+        default="MODERATE",
+        description="Severity classification: HEAVY, MODERATE, LIGHT_SHEEN, LOOK_ALIKE_SUSPECT, UNCERTAIN",
+    )
+    major_axis_m: Optional[float] = Field(
+        default=None,
+        gt=0.0,
+        description="Estimated equivalent ellipse major semi-axis in meters",
+    )
+    minor_axis_m: Optional[float] = Field(
+        default=None,
+        gt=0.0,
+        description="Estimated equivalent ellipse minor semi-axis in meters",
+    )
+    orientation_deg: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        lt=360.0,
+        description="Slick orientation angle in degrees [0, 360)",
+    )
+    is_look_alike_suspect: bool = Field(
+        default=False,
+        description="True if feature shows shallow damping or biogenic look-alike characteristics",
+    )
+    explainability_flags: List[str] = Field(
+        default_factory=list,
+        description="List of physical reasoning criteria justifying detection and confidence",
+    )
+    is_simulated_ground_truth: bool = Field(
+        default=False,
+        description="Flag explicitly distinguishing algorithmic detections (False) from ground truth (True)",
+    )
+
     @field_validator("spill_id")
     @classmethod
     def validate_spill_id(cls, v: str) -> str:
@@ -57,6 +118,27 @@ class OilSpillPolygon(BaseModel):
         if v["type"] not in ["Polygon", "MultiPolygon"]:
             raise ValueError(f"geometry type must be Polygon or MultiPolygon, got {v['type']}")
         return v
+
+
+class OilSpillDetectionResult(BaseModel):
+    """Aggregate result container for oil spill segmentation on a SAR scene."""
+
+    scene_id: str = Field(..., description="Source SAR scene granule identifier")
+    spills: List[OilSpillPolygon] = Field(default_factory=list, description="List of segmented oil spill polygons")
+    total_spill_area_sq_km: float = Field(default=0.0, ge=0.0, description="Total detected spill area in km²")
+    execution_time_ms: float = Field(default=0.0, ge=0.0, description="Pipeline processing latency in milliseconds")
+    algorithm_name: str = Field(
+        default="Adaptive-Polarimetric-Segmenter",
+        description="Name of the segmentation algorithm employed",
+    )
+    ocean_clutter_stats: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Estimated ambient sea clutter summary statistics (mean_vv_db, std_vv_db, etc.)",
+    )
+    is_simulated_ground_truth: bool = Field(
+        default=False,
+        description="Explicit demarcation indicating algorithmic output vs synthetic ground truth",
+    )
 
 
 class DarkVesselCandidate(BaseModel):

@@ -2,20 +2,19 @@
 
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
-- **Active Phase:** Phase 2 Complete (Ready for Phase 3 — ML Detection Engine)
-- **Phase Status:** Phase 2 Completed (Plans 02-01, 02-02, 02-03 & 02-04 Complete)
+- **Active Phase:** Phase 3 Planned (Ready for Execution — ML Detection Engine)
+- **Phase Status:** Phase 3 Plans Designed (Plans 03-01, 03-02, 03-03 Prepared)
+- **Remaining Development Budget:** ~7.0 hours (~1.75 hrs allocated to Phase 3; ~5.25 hrs preserved for Phases 4–8)
 - **Last Updated:** 2026-11-03
 
-## Phase 2 Streamlined Plan Breakdown (Budget: ~2.8 hrs)
-- [x] 02-01: Realistic Synthetic SAR Scene & Feature Generation System (Wave 1, Completed)
-- [x] 02-02: Practical Radar Preprocessing & Noise Reduction Engine (Wave 2, Completed)
-- [x] 02-03: Analysis-Ready Data (ARD), Georeferencing & Visual Previews (Wave 2, Completed)
-- [x] 02-04: Phase 3 Readiness Verification & Essential Test Suite (Wave 3, Completed)
+## Phase 3 Streamlined Plan Breakdown (Budget: ~1.75 hrs)
+- [x] 03-01: Oil Slick Detection, Segmentation & Physical Characterization (Wave 1, Completed)
+- [ ] 03-02: SAR Vessel Target Detection, Localization & Dimension Extraction (Wave 1, Est: ~35 min)
+- [ ] 03-03: Visual Overlays, Ground-Truth Evaluation & Phase 4 Export Pipeline (Wave 2, Est: ~30 min)
 
-## Phase 1 Execution Progress
-- [x] 01-01: Project Scaffolding, Backend Foundation, Frontend Shell & Environment Config (Commit `5a95627`)
-- [x] 01-02: Common Data Contracts & Independent Ingestion Modules (SAR, AIS, CMEMS) (Commit `9a32f1c`)
-- [x] 01-03: Test Suite, Sample Fixtures & Baseline Verification
+## Completed Phases
+- [x] Phase 1: Project Scaffolding, Environment & Ingestion Foundation (119 automated baseline tests)
+- [x] Phase 2: Sentinel-1 SAR Preprocessing Engine (Plans 02-01, 02-02, 02-03, 02-04 complete, 2 canonical scenarios materialized)
 
 ## Milestone Overview: v1.0
 - **Total Phases:** 8
@@ -30,14 +29,11 @@
   - [ ] Phase 7: Interactive Surveillance Web Dashboard
   - [ ] Phase 8: End-to-End System Integration, Verification & Documentation
 
-## Key Architectural Decisions
-- **Backend:** Python FastAPI for async REST and WebSocket streaming.
-- **Geospatial & SAR:** GDAL, Rasterio, NumPy, SciPy for adaptive speckle filtering (Lee filter) and calibration ($\sigma^0$).
-- **Machine Learning:** PyTorch for vessel detection (bounding box) and oil spill segmentation (mask polygons).
-- **Correlation:** Spatio-temporal join between SAR pixel coordinates and interpolated AIS records to isolate non-broadcasting "Dark Vessels".
-- **Drift Simulation:** 2D Lagrangian particle tracking driven by CMEMS eastward ($u$) and northward ($v$) current vectors.
-- **Persistence:** SQLite with spatial metadata indexing + local filesystem for raster products.
-- **Frontend:** React + Tailwind CSS with MapLibre GL / Leaflet for operator dashboard.
+## Key Architectural Decisions for Phase 3
+- **Practical Computer Vision:** Rely on vectorized NumPy/SciPy algorithms (adaptive statistical thresholding, polarimetric contrast, morphological operations, connected-component labeling, spatial covariance for dimensions) instead of heavy deep-learning models.
+- **Strict Ground-Truth Decoupling:** Ground truth is strictly used for automated evaluation and benchmarking; algorithmic detectors operate blind on radar arrays. Algorithmic outputs are explicitly marked `is_simulated_ground_truth = False`.
+- **Phase 4 Handoff Contracts:** Direct export of georeferenced `VesselDetection` and `OilSpillPolygon` models, with built-in distance helpers to support Phase 4 vessel-to-spill polluter ranking.
+- **Visual Overlays:** Render high-visibility detection contours and bounding boxes atop false-color RGB SAR previews using Pillow.
 
 ## Next Action
-Phase 2 complete and verified. Golden scenario fixtures materialized in `data/sample/sar/` with 119 tests passing. Await user authorization before proceeding to Phase 3 (ML Detection Engine).
+Plan 03-01 complete and verified (9 new tests, 124 passing unit tests). Await review before proceeding to Plan 03-02 (SAR Vessel Target Detection, Localization & Dimension Extraction).
