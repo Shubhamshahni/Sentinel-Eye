@@ -1,0 +1,15 @@
+"""Sentinel-1 SAR Ingestion Module (Track A Foundation).
+
+Independent module responsible for SAR structure validation, local granule/metadata loading,
+synthetic radar patch synthesis, and external Copernicus Data Space client contracts.
+"""
+
+from core.sar.client import CopernicusDataSpaceClient
+from core.sar.loader import LocalSARLoader
+from core.sar.validator import SARValidator
+
+__all__ = [
+    "SARValidator",
+    "LocalSARLoader",
+    "CopernicusDataSpaceClient",
+]

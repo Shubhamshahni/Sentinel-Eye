@@ -4,8 +4,14 @@ from typing import Any, Dict, Optional
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 
+from core.errors import (
+    DataIngestionError as CoreDataIngestionError,
+    PSentiDomainError,
+    ValidationError as CoreValidationError,
+)
 
-class PSentiException(Exception):
+
+class PSentiException(PSentiDomainError):
     """Base exception for all P-Senti domain errors."""
 
     def __init__(
@@ -15,14 +21,14 @@ class PSentiException(Exception):
         status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
         details: Optional[Dict[str, Any]] = None,
     ) -> None:
-        super().__init__(message)
+        super().__init__(message, details)
         self.message = message
         self.code = code
         self.status_code = status_code
         self.details = details or {}
 
 
-class DataIngestionError(PSentiException):
+class DataIngestionError(PSentiException, CoreDataIngestionError):
     """Raised when ingestion of SAR granules, AIS feeds, or CMEMS grids fails."""
 
     def __init__(self, message: str, details: Optional[Dict[str, Any]] = None) -> None:
@@ -34,7 +40,7 @@ class DataIngestionError(PSentiException):
         )
 
 
-class ValidationError(PSentiException):
+class ValidationError(PSentiException, CoreValidationError):
     """Raised when data contracts or parameters fail validation."""
 
     def __init__(self, message: str, details: Optional[Dict[str, Any]] = None) -> None:
