@@ -1,9 +1,11 @@
 """Spatial-kinematic SAR-to-AIS correlation and calibrated dark-vessel classification contracts."""
 
+from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field, field_validator
 
+from core.contracts.ais_contract import TemporalMismatchReport
 from core.contracts.types import GeoPoint
 
 
@@ -196,10 +198,72 @@ class UnmatchedAISTarget(BaseModel):
         return v
 
 
+class InvestigativePriorityEnum(str, Enum):
+    """Calibrated operational priority tiers for candidate polluter investigation.
+
+    CRITICAL SCIENTIFIC & ATTRIBUTION SAFEGUARDS:
+    These tiers designate investigative and reconnaissance priority for surveillance operators;
+    they do NOT represent legal guilt, criminal culpability, or mathematical probability of discharge.
+    Attribution is strictly preliminary co-location; Phase 5 hydrodynamic drift modeling is required
+    for physical source assessment.
+    """
+
+    HIGH_PRIORITY = "HIGH_PRIORITY"
+    """Priority score >= 75: Urgent investigative candidate (e.g. tanker or dark vessel immediately adjacent to confirmed slick)."""
+
+    ELEVATED_PRIORITY = "ELEVATED_PRIORITY"
+    """Priority score 50 - 74: Significant investigative relevance (e.g. vessel within 3 km or aligned with slick axis)."""
+
+    LOW_PRIORITY = "LOW_PRIORITY"
+    """Priority score 25 - 49: Minor investigative relevance (e.g. distant vessel or adjacent to look-alike slick)."""
+
+    UNASSOCIATED_TRAFFIC = "UNASSOCIATED_TRAFFIC"
+    """Priority score < 25: Normal maritime traffic with negligible physical co-location to slick."""
+
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+    """Radar detection confidence < 0.55 or temporal gap; attribution aborted under presumption of innocence."""
+
+
+class SuspicionScoreBreakdown(BaseModel):
+    """Explainable, multi-factor priority score component breakdown for a candidate vessel.
+
+    Reflects explainability criteria and presumption of innocence defenses.
+    """
+
+    proximity_score: float = Field(..., ge=0.0, le=40.0, description="Spatial proximity contribution to nearest slick [0.0 - 40.0]")
+    alignment_score: float = Field(..., ge=0.0, le=25.0, description="Trajectory & heading alignment contribution [0.0 - 25.0]")
+    transponder_status_score: float = Field(..., ge=0.0, le=25.0, description="AIS transponder reporting status contribution [0.0 - 25.0]")
+    vessel_capability_score: float = Field(..., ge=0.0, le=10.0, description="Vessel cargo/bunker capability profile contribution [0.0 - 10.0]")
+    total_score: float = Field(..., ge=0.0, le=100.0, description="Total multi-factor suspicion priority score [0.0 - 100.0]")
+    priority_level: InvestigativePriorityEnum = Field(..., description="Categorical investigative priority tier")
+    vessel_capability_classification: str = Field(..., description="Capability category: TANKER, CARGO, SMALL_CRAFT, or UNKNOWN")
+    is_look_alike_dampened: bool = Field(default=False, description="True if nearest slick was flagged as a biogenic/calm look-alike")
+    reasoning_factors: List[str] = Field(default_factory=list, description="Explicit human-readable evidence strings justifying score")
+
+
+class CorrelatedVessel(BaseModel):
+    """Unified maritime vessel candidate record integrating radar, AIS identity, and suspicion scoring."""
+
+    vessel_id: str = Field(..., description="SAR detection instance identifier")
+    mmsi: Optional[int] = Field(default=None, description="Matched AIS Maritime Mobile Service Identity if cooperative")
+    vessel_name: Optional[str] = Field(default=None, description="Matched vessel name from AIS if available")
+    vessel_type: Optional[str] = Field(default=None, description="Matched vessel type from AIS if available")
+    location: GeoPoint = Field(..., description="Vessel centroid coordinates")
+    classification: VesselClassificationEnum = Field(..., description="5-tier maritime target classification")
+    nearest_spill_id: Optional[str] = Field(default=None, description="Identifier of closest detected oil spill polygon")
+    distance_to_spill_km: Optional[float] = Field(default=None, ge=0.0, description="Great-circle distance to closest spill in km")
+    priority: SuspicionScoreBreakdown = Field(..., description="Multi-factor suspicion scoring breakdown")
+    is_synthetic: bool = Field(default=False, description="Flag indicating synthetic demonstration provenance")
+
+
 class AISCorrelationResult(BaseModel):
-    """Aggregate result container for spatial-kinematic AIS correlation and dark-vessel identification."""
+    """Aggregate result container for spatial-kinematic AIS correlation, dark-vessel identification, and polluter ranking."""
 
     scene_id: str = Field(..., description="Source SAR scene granule identifier")
+    sar_acquisition_time: Optional[datetime] = Field(
+        default=None,
+        description="UTC acquisition timestamp of evaluated SAR scene",
+    )
     matches: List[AISCorrelationMatch] = Field(
         default_factory=list,
         description="Successful 1-to-1 SAR-to-AIS associations",
@@ -212,13 +276,26 @@ class AISCorrelationResult(BaseModel):
         default_factory=list,
         description="AIS transponders inside scene extent lacking radar detections",
     )
+    correlated_vessels: List[CorrelatedVessel] = Field(
+        default_factory=list,
+        description="Unified list of evaluated vessels with classifications and suspicion scores",
+    )
+    priority_ranked_vessels: List[CorrelatedVessel] = Field(
+        default_factory=list,
+        description="Candidate polluters sorted deterministically by investigative priority score descending",
+    )
     total_sar_detections: int = Field(default=0, ge=0, description="Total SAR detections evaluated")
+    total_sar_vessels: int = Field(default=0, ge=0, description="Total detected vessels in SAR scene")
     total_ais_positions: int = Field(default=0, ge=0, description="Total interpolated AIS positions evaluated")
     cooperative_count: int = Field(default=0, ge=0, description="Count of confirmed cooperative vessels")
+    matched_cooperative_vessels: int = Field(default=0, ge=0, description="Count of confirmed cooperative vessels")
     potential_dark_count: int = Field(default=0, ge=0, description="Count of potential dark vessels (unconfirmed coverage)")
+    potential_dark_vessels: int = Field(default=0, ge=0, description="Count of potential dark vessels")
     suspected_dark_count: int = Field(default=0, ge=0, description="Count of suspected dark vessels (verified coverage + SOLAS size/RCS)")
+    suspected_dark_vessels: int = Field(default=0, ge=0, description="Count of suspected dark vessels")
     unverified_target_count: int = Field(default=0, ge=0, description="Count of low-confidence radar detections (conf < 0.50)")
     unmatched_ais_count: int = Field(default=0, ge=0, description="Count of unmatched AIS targets in scene extent")
+    unmatched_ais_targets: int = Field(default=0, ge=0, description="Count of unmatched AIS transponders in scene extent")
     coverage_status: CoverageEvidenceStatusEnum = Field(
         default=CoverageEvidenceStatusEnum.COVERAGE_UNAVAILABLE,
         description="Evaluated receiver coverage status",
@@ -228,7 +305,15 @@ class AISCorrelationResult(BaseModel):
         description="Strict guardrail flag: False prevents spatial matching across disjoint time windows",
     )
     execution_time_ms: float = Field(default=0.0, ge=0.0, description="Total correlation pipeline latency in milliseconds")
+    temporal_mismatch_report: Optional[TemporalMismatchReport] = Field(
+        default=None,
+        description="Telemetry overlap report; populated when temporal mismatch is evaluated",
+    )
     is_synthetic: bool = Field(
+        default=False,
+        description="Flag indicating synthetic demonstration provenance",
+    )
+    is_simulated_correlation: bool = Field(
         default=False,
         description="Flag indicating synthetic demonstration provenance",
     )
@@ -240,6 +325,54 @@ class AISCorrelationResult(BaseModel):
         ),
         description="Standard maritime legal and scientific disclaimer",
     )
+    investigative_disclaimer: str = Field(
+        default=(
+            "PRELIMINARY INVESTIGATIVE PRIORITY: Scores represent multi-factor spatial-kinematic co-location priority only. "
+            "They do NOT represent probability of guilt or legal proof of discharge. Phase 5 Lagrangian hydrodynamic "
+            "drift modeling and chemical fingerprinting are strictly required for forensic source assessment."
+        ),
+        description="Mandatory scientific and attribution safeguard notice",
+    )
+
+    def model_post_init(self, __context: Any) -> None:
+        """Synchronize counts and provenance aliases between Plan 04-02 and Plan 04-03 naming conventions."""
+        super().model_post_init(__context)
+
+        # Total SAR targets
+        if self.total_sar_vessels and not self.total_sar_detections:
+            self.total_sar_detections = self.total_sar_vessels
+        elif self.total_sar_detections and not self.total_sar_vessels:
+            self.total_sar_vessels = self.total_sar_detections
+
+        # Cooperative vessels
+        if self.matched_cooperative_vessels and not self.cooperative_count:
+            self.cooperative_count = self.matched_cooperative_vessels
+        elif self.cooperative_count and not self.matched_cooperative_vessels:
+            self.matched_cooperative_vessels = self.cooperative_count
+
+        # Potential dark vessels
+        if self.potential_dark_vessels and not self.potential_dark_count:
+            self.potential_dark_count = self.potential_dark_vessels
+        elif self.potential_dark_count and not self.potential_dark_vessels:
+            self.potential_dark_vessels = self.potential_dark_count
+
+        # Suspected dark vessels
+        if self.suspected_dark_vessels and not self.suspected_dark_count:
+            self.suspected_dark_count = self.suspected_dark_vessels
+        elif self.suspected_dark_count and not self.suspected_dark_vessels:
+            self.suspected_dark_vessels = self.suspected_dark_count
+
+        # Unmatched AIS targets
+        if self.unmatched_ais_targets and not self.unmatched_ais_count:
+            self.unmatched_ais_count = self.unmatched_ais_targets
+        elif self.unmatched_ais_count and not self.unmatched_ais_targets:
+            self.unmatched_ais_targets = self.unmatched_ais_count
+
+        # Synthetic provenance
+        if self.is_synthetic and not self.is_simulated_correlation:
+            self.is_simulated_correlation = self.is_synthetic
+        elif self.is_simulated_correlation and not self.is_synthetic:
+            self.is_synthetic = self.is_simulated_correlation
 
     def get_match_by_sar_id(self, sar_detection_id: str) -> Optional[AISCorrelationMatch]:
         """Lookup a match by SAR detection identifier."""
@@ -262,21 +395,131 @@ class AISCorrelationResult(BaseModel):
                 return d
         return None
 
+    def get_candidate_by_vessel_id(self, vessel_id: str) -> Optional[CorrelatedVessel]:
+        """Lookup a scored candidate vessel by SAR detection ID."""
+        for v in self.correlated_vessels:
+            if v.vessel_id == vessel_id:
+                return v
+        return None
+
     def summary(self) -> Dict[str, Any]:
-        """Generate high-level correlation metrics dictionary."""
+        """Generate high-level correlation and priority metrics dictionary."""
+        high_pri = sum(1 for v in self.correlated_vessels if v.priority.priority_level == InvestigativePriorityEnum.HIGH_PRIORITY)
+        elev_pri = sum(1 for v in self.correlated_vessels if v.priority.priority_level == InvestigativePriorityEnum.ELEVATED_PRIORITY)
+        low_pri = sum(1 for v in self.correlated_vessels if v.priority.priority_level == InvestigativePriorityEnum.LOW_PRIORITY)
+        unassoc = sum(1 for v in self.correlated_vessels if v.priority.priority_level == InvestigativePriorityEnum.UNASSOCIATED_TRAFFIC)
+        insuff = sum(1 for v in self.correlated_vessels if v.priority.priority_level == InvestigativePriorityEnum.INSUFFICIENT_EVIDENCE)
+
         return {
             "scene_id": self.scene_id,
+            "sar_acquisition_time": self.sar_acquisition_time.isoformat() if self.sar_acquisition_time else None,
             "total_sar_detections": self.total_sar_detections,
+            "total_sar_vessels": self.total_sar_vessels,
             "total_ais_positions": self.total_ais_positions,
             "cooperative_vessels": self.cooperative_count,
             "potential_dark_vessels": self.potential_dark_count,
             "suspected_dark_vessels": self.suspected_dark_count,
             "unverified_radar_targets": self.unverified_target_count,
             "unmatched_ais_ghosts": self.unmatched_ais_count,
+            "priority_summary": {
+                "high_priority": high_pri,
+                "elevated_priority": elev_pri,
+                "low_priority": low_pri,
+                "unassociated_traffic": unassoc,
+                "insufficient_evidence": insuff,
+            },
             "coverage_status": self.coverage_status.value,
             "attribution_permitted": self.attribution_permitted,
             "execution_time_ms": round(self.execution_time_ms, 2),
             "is_synthetic": self.is_synthetic,
+        }
+
+    def to_correlated_vessels_geojson(self) -> Dict[str, Any]:
+        """Export candidate correlated vessels and priority breakdowns to RFC 7946 GeoJSON FeatureCollection."""
+        features: List[Dict[str, Any]] = []
+
+        for v in self.priority_ranked_vessels or self.correlated_vessels:
+            features.append({
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [v.location.lon, v.location.lat],
+                },
+                "properties": {
+                    "feature_type": "correlated_vessel",
+                    "vessel_id": v.vessel_id,
+                    "mmsi": v.mmsi,
+                    "vessel_name": v.vessel_name,
+                    "vessel_type": v.vessel_type,
+                    "classification": v.classification.value,
+                    "nearest_spill_id": v.nearest_spill_id,
+                    "distance_to_spill_km": round(v.distance_to_spill_km, 2) if v.distance_to_spill_km is not None else None,
+                    "priority_score": round(v.priority.total_score, 2),
+                    "priority_level": v.priority.priority_level.value,
+                    "proximity_score": round(v.priority.proximity_score, 2),
+                    "alignment_score": round(v.priority.alignment_score, 2),
+                    "transponder_status_score": round(v.priority.transponder_status_score, 2),
+                    "vessel_capability_score": round(v.priority.vessel_capability_score, 2),
+                    "vessel_capability_classification": v.priority.vessel_capability_classification,
+                    "is_look_alike_dampened": v.priority.is_look_alike_dampened,
+                    "reasoning_factors": v.priority.reasoning_factors,
+                    "is_synthetic": v.is_synthetic,
+                },
+            })
+
+        return {
+            "type": "FeatureCollection",
+            "properties": {
+                "scene_id": self.scene_id,
+                "sar_acquisition_time": self.sar_acquisition_time.isoformat() if self.sar_acquisition_time else None,
+                "total_vessels": len(features),
+                "summary": self.summary(),
+                "investigative_disclaimer": self.investigative_disclaimer,
+            },
+            "features": features,
+        }
+
+    def to_dark_vessels_geojson(self) -> Dict[str, Any]:
+        """Export standalone GeoJSON FeatureCollection containing only potential/suspected dark vessels and unverified targets."""
+        features: List[Dict[str, Any]] = []
+
+        for d in self.dark_vessels:
+            features.append({
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [d.detection_location.lon, d.detection_location.lat],
+                },
+                "properties": {
+                    "feature_type": "dark_vessel_candidate",
+                    "sar_detection_id": d.sar_detection_id,
+                    "classification": d.classification.value,
+                    "carriage_requirement": d.carriage_requirement.value,
+                    "carriage_determination_notes": d.carriage_determination_notes,
+                    "sar_confidence": round(d.sar_confidence, 3),
+                    "estimated_length_m": d.estimated_length_m,
+                    "estimated_width_m": d.estimated_width_m,
+                    "estimated_heading_deg": d.estimated_heading_deg,
+                    "rcs_contrast_db": d.rcs_contrast_db,
+                    "nearest_ais_mmsi": d.nearest_ais_mmsi,
+                    "distance_to_nearest_ais_m": d.distance_to_nearest_ais_m,
+                    "coverage_evidence": d.coverage_evidence.value,
+                    "dark_confirmation_status": d.dark_confirmation_status,
+                    "classification_reasons": d.classification_reasons,
+                    "is_synthetic": d.is_synthetic,
+                },
+            })
+
+        return {
+            "type": "FeatureCollection",
+            "properties": {
+                "scene_id": self.scene_id,
+                "sar_acquisition_time": self.sar_acquisition_time.isoformat() if self.sar_acquisition_time else None,
+                "total_dark_candidates": len(features),
+                "coverage_status": self.coverage_status.value,
+                "disclaimer": self.disclaimer,
+            },
+            "features": features,
         }
 
     def to_geojson_feature_collection(self) -> Dict[str, Any]:
