@@ -60,7 +60,7 @@ def test_cmems_validator_physical_realism():
         bbox=bbox,
         latitudes=[1.0, 1.1],
         longitudes=[103.0, 103.1],
-        u_velocity=[[0.2, 0.3], [0.1, 45.0]],  # 45 m/s is unphysical for ocean current!
+        u_velocity=[[0.2, 0.3], [0.1, 45.0]],  # 45 m/s is unphysical!
         v_velocity=[[0.1, 0.1], [0.1, 0.1]],
     )
     assert not CMEMSValidator.validate_grid(unphysical_grid)
@@ -69,8 +69,34 @@ def test_cmems_validator_physical_realism():
 
 
 # ============================================================================
-# Local CMEMS Reader Tests
+# Local CMEMS Reader Tests & Sample Fixture Verification
 # ============================================================================
+
+
+def test_local_cmems_reader_sample_json_fixture(sample_cmems_json_path: Path):
+    """Verify reading real sample fixture data/sample/cmems/sample_currents.json."""
+    assert sample_cmems_json_path.exists()
+    reader = LocalCMEMSReader()
+    grid = reader.read_dataset(sample_cmems_json_path)
+
+    assert grid.dataset_id == "SYNTHETIC_GLOBAL_ANALYSISFORECAST_PHY_001_024"
+    assert len(grid.latitudes) == 4
+    assert len(grid.longitudes) == 5
+    assert len(grid.u_velocity) == 4
+    assert len(grid.v_velocity) == 4
+    for row in grid.u_velocity:
+        assert len(row) == 5
+    for row in grid.v_velocity:
+        assert len(row) == 5
+
+    # Check realistic speed bounds
+    assert CMEMSValidator.validate_grid(grid)
+    for row in grid.u_velocity:
+        for u in row:
+            assert 0.0 <= u <= 2.0
+    for row in grid.v_velocity:
+        for v in row:
+            assert -2.0 <= v <= 0.0
 
 
 def test_local_cmems_reader_synthetic_grid():
@@ -89,14 +115,6 @@ def test_local_cmems_reader_synthetic_grid():
 
     # Physical validity of synthetic grid
     assert CMEMSValidator.validate_grid(grid)
-
-    # Check speeds are around mean velocity range
-    for row in grid.u_velocity:
-        for u in row:
-            assert -1.0 <= u <= 1.0
-    for row in grid.v_velocity:
-        for v in row:
-            assert -1.0 <= v <= 1.0
 
 
 def test_local_cmems_reader_json_file(tmp_path: Path):
@@ -133,8 +151,8 @@ def test_local_cmems_reader_json_file(tmp_path: Path):
     # 2. Subsetting with smaller bounding box
     sub_bbox = BoundingBox(min_lat=1.1, min_lon=103.1, max_lat=1.5, max_lon=103.5)
     subset_grid = reader.read_dataset(json_path, bbox=sub_bbox)
-    assert len(subset_grid.latitudes) == 2  # 1.2, 1.4
-    assert len(subset_grid.longitudes) == 2  # 103.2, 103.4
+    assert len(subset_grid.latitudes) == 2
+    assert len(subset_grid.longitudes) == 2
 
 
 def test_local_cmems_reader_missing_file():

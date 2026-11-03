@@ -33,6 +33,8 @@ def test_geopoint_valid():
     assert pt.lat == 1.290270
     assert pt.lon == 103.851959
     assert pt.to_tuple() == (1.290270, 103.851959)
+    dumped = pt.model_dump()
+    assert dumped["lat"] == 1.290270
 
 
 def test_geopoint_invalid_bounds():
@@ -112,6 +114,8 @@ def test_sar_scene_metadata_valid():
     assert meta.scene_id.startswith("S1A_")
     assert len(meta.polarizations) == 2
     assert meta.pixel_spacing == 10.0
+    dumped = meta.model_dump()
+    assert dumped["sensor_mode"] == "IW"
 
 
 def test_sar_scene_metadata_invalid_pixel_spacing():
@@ -162,11 +166,12 @@ def test_ais_record_valid():
     assert record.mmsi == 563001234
     assert record.sog == 12.4
     assert record.cog == 185.0
+    dumped = record.model_dump()
+    assert dumped["mmsi"] == 563001234
 
 
 def test_ais_record_invalid_mmsi():
     """Verify AISRecord rejects non-9-digit MMSIs."""
-    # Too short (8 digits)
     with pytest.raises(PydanticValidationError):
         AISRecord(
             mmsi=12345678,
@@ -175,13 +180,31 @@ def test_ais_record_invalid_mmsi():
             longitude=103.0,
         )
 
-    # Too long (10 digits)
     with pytest.raises(PydanticValidationError):
         AISRecord(
             mmsi=1234567890,
             timestamp=datetime.now(timezone.utc),
             latitude=1.0,
             longitude=103.0,
+        )
+
+
+def test_ais_record_invalid_coordinates():
+    """Verify AISRecord rejects out-of-range coordinates."""
+    with pytest.raises(PydanticValidationError):
+        AISRecord(
+            mmsi=563001234,
+            timestamp=datetime.now(timezone.utc),
+            latitude=95.0,
+            longitude=103.0,
+        )
+
+    with pytest.raises(PydanticValidationError):
+        AISRecord(
+            mmsi=563001234,
+            timestamp=datetime.now(timezone.utc),
+            latitude=1.0,
+            longitude=-190.0,
         )
 
 
@@ -228,6 +251,8 @@ def test_ocean_current_grid_valid():
     )
     assert len(grid.latitudes) == 3
     assert len(grid.longitudes) == 2
+    dumped = grid.model_dump()
+    assert dumped["dataset_id"] == "test_cmems_grid"
 
 
 def test_ocean_current_grid_dimension_mismatch():
@@ -280,6 +305,8 @@ def test_vessel_detection_contract():
     )
     assert det.confidence == 0.94
     assert det.location.lat == 1.35
+    dumped = det.model_dump()
+    assert dumped["detection_id"] == "DET_20261103_001"
 
 
 def test_oil_spill_polygon_contract():

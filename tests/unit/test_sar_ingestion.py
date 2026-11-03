@@ -7,6 +7,7 @@ import pytest
 import numpy as np
 
 from core.contracts.sar_contract import PolarizationEnum, SARProductType, SARSceneMetadata
+from core.contracts.types import BoundingBox, TimestampRange
 from core.errors import ClientNotConfiguredError, ClientUnimplementedError, DataIngestionError, ValidationError
 from core.sar.client import CopernicusDataSpaceClient
 from core.sar.loader import LocalSARLoader
@@ -70,8 +71,30 @@ def test_sar_validator_metadata():
 
 
 # ============================================================================
-# Local SAR Loader Tests
+# Local SAR Loader Tests & Sample Fixture Verification
 # ============================================================================
+
+
+def test_local_sar_loader_sample_scene_fixture(sample_sar_json_path: Path, mock_sar_metadata: SARSceneMetadata):
+    """Verify loading real sample fixture data/sample/sar/sample_scene.json."""
+    assert sample_sar_json_path.exists()
+    loader = LocalSARLoader()
+    meta = loader.load_metadata(sample_sar_json_path)
+
+    assert meta.scene_id == "SYNTHETIC_S1A_IW_GRDH_1SDV_20261103T061500_SYNTHETIC"
+    assert meta.sensor_mode == "IW"
+    assert meta.product_type == SARProductType.GRD
+    assert meta.pixel_spacing == 10.0
+    assert meta.calibration_constant == -83.0
+    assert meta.pass_direction == "DESCENDING"
+    assert meta.orbit_number == 53920
+    assert PolarizationEnum.VV in meta.polarizations
+    assert PolarizationEnum.VH in meta.polarizations
+    assert meta.footprint["type"] == "Polygon"
+
+    # Also verify mock_sar_metadata fixture matches loaded metadata
+    assert mock_sar_metadata.scene_id == meta.scene_id
+    assert mock_sar_metadata.pixel_spacing == meta.pixel_spacing
 
 
 def test_local_sar_loader_synthetic_patch():
@@ -82,7 +105,6 @@ def test_local_sar_loader_synthetic_patch():
     assert patch.shape == (128, 128)
     assert patch.dtype == np.float32
     assert np.all(patch >= 0.0)
-    # Check sample mean is within reasonable range of exponential distribution mean
     assert 0.02 < np.mean(patch) < 0.08
 
 
@@ -103,7 +125,7 @@ def test_local_sar_loader_synthetic_patch_with_target_and_slick():
 
 
 def test_local_sar_loader_metadata_json(tmp_path: Path):
-    """Verify loading SARSceneMetadata from a JSON file."""
+    """Verify loading SARSceneMetadata from a temporary JSON file."""
     loader = LocalSARLoader(base_directory=tmp_path)
     meta_path = tmp_path / "metadata.json"
 
@@ -156,8 +178,6 @@ def test_copernicus_data_space_client_unconfigured():
     client = CopernicusDataSpaceClient(client_id=None, client_secret=None)
     assert not client.is_configured
 
-    # Offline mode returns empty list without crashing
-    from core.contracts.types import BoundingBox, TimestampRange
     bbox = BoundingBox(min_lat=1.0, min_lon=103.0, max_lat=2.0, max_lon=104.0)
     tr = TimestampRange(
         start_time=datetime(2026, 11, 1, tzinfo=timezone.utc),
@@ -165,7 +185,6 @@ def test_copernicus_data_space_client_unconfigured():
     )
     assert client.search_scenes(bbox, tr) == []
 
-    # If requested to fail when unconfigured
     with pytest.raises(ClientNotConfiguredError):
         client.search_scenes(bbox, tr, raise_if_unconfigured=True)
 
@@ -178,7 +197,6 @@ def test_copernicus_data_space_client_configured_stub():
     client = CopernicusDataSpaceClient(client_id="mock_id", client_secret="mock_secret")
     assert client.is_configured
 
-    from core.contracts.types import BoundingBox, TimestampRange
     bbox = BoundingBox(min_lat=1.0, min_lon=103.0, max_lat=2.0, max_lon=104.0)
     tr = TimestampRange(
         start_time=datetime(2026, 11, 1, tzinfo=timezone.utc),

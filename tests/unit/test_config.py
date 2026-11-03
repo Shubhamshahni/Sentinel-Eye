@@ -1,6 +1,9 @@
 """Unit tests for configuration loading and environment variables."""
 
+import os
 from pathlib import Path
+import pytest
+
 from backend.app.core.config import Settings, get_settings
 
 
@@ -33,3 +36,15 @@ def test_cors_origins_validator():
 
     s2 = Settings(CORS_ORIGINS="http://localhost:3000,http://localhost:5173")
     assert s2.CORS_ORIGINS == ["http://localhost:3000", "http://localhost:5173"]
+
+
+def test_custom_environment_overrides(monkeypatch: pytest.MonkeyPatch):
+    """Verify that settings accept environment variable overrides."""
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("PORT", "9090")
+
+    overridden_settings = Settings()
+    assert overridden_settings.APP_ENV == "staging"
+    assert overridden_settings.DEBUG is False
+    assert overridden_settings.PORT == 9090

@@ -1,0 +1,26 @@
+{
+  "scene_id": "SYNTHETIC_S1A_IW_GRDH_1SDV_20261103T061500_SYNTHETIC",
+  "acquisition_time": "2026-11-03T06:15:00+00:00",
+  "sensor_mode": "IW",
+  "polarizations": [
+    "VV",
+    "VH"
+  ],
+  "product_type": "GRD",
+  "footprint": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [1.2000, 50.9000],
+        [1.8000, 50.9000],
+        [1.8000, 51.2000],
+        [1.2000, 51.2000],
+        [1.2000, 50.9000]
+      ]
+    ]
+  },
+  "pixel_spacing": 10.0,
+  "calibration_constant": -83.0,
+  "pass_direction": "DESCENDING",
+  "orbit_number": 53920
+}

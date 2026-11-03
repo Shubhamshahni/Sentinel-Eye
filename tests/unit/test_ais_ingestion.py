@@ -50,7 +50,7 @@ def test_ais_validator_speed_and_course():
     assert AISValidator.validate_speed(0.0)
     assert AISValidator.validate_speed(None)
     assert not AISValidator.validate_speed(-1.0)
-    assert not AISValidator.validate_speed(120.0)  # > 102.3 knots
+    assert not AISValidator.validate_speed(120.0)
 
     assert AISValidator.validate_course(180.0)
     assert AISValidator.validate_course(360.0)
@@ -63,19 +63,46 @@ def test_ais_validator_heading():
     """Verify heading constraints including 511 unavailable code."""
     assert AISValidator.validate_heading(0.0)
     assert AISValidator.validate_heading(359.0)
-    assert AISValidator.validate_heading(511.0)  # Standard AIS unavailable indicator
+    assert AISValidator.validate_heading(511.0)
     assert AISValidator.validate_heading(None)
     assert not AISValidator.validate_heading(-1.0)
     assert not AISValidator.validate_heading(361.0)
 
 
 # ============================================================================
-# Local AIS Parser Tests (CSV & Corrupt Row Handling)
+# Local AIS Parser Tests & Sample Fixture Verification
 # ============================================================================
 
 
+def test_local_ais_parser_sample_csv_fixture(sample_ais_csv_path: Path):
+    """Verify parsing the real sample fixture data/sample/ais/sample_ais.csv."""
+    assert sample_ais_csv_path.exists()
+    parser = LocalAISParser()
+    records = parser.parse_file(sample_ais_csv_path)
+
+    # Fixture contains 36 total rows: 34 valid records, 2 intentional malformed rows
+    assert parser.total_records_processed == 36
+    assert parser.valid_records_count == 34
+    assert parser.rejected_records_count == 2
+    assert len(records) == 34
+    assert len(parser.rejection_reasons) == 2
+
+    # Group into tracks by MMSI
+    tracks = parser.parse_tracks(records)
+    assert len(tracks) == 3
+    assert 232000001 in tracks
+    assert 232000002 in tracks
+    assert 232000003 in tracks
+
+    # Check track 1
+    t1 = tracks[232000001]
+    assert t1.point_count == 12
+    assert t1.vessel_name == "SYNTH_CARGO_ALPHA"
+    assert t1.records[0].timestamp <= t1.records[-1].timestamp
+
+
 def test_local_ais_parser_csv_success():
-    """Verify parser parses standard CSV and normalizes column headers."""
+    """Verify parser parses standard CSV string and normalizes column headers."""
     csv_data = """MMSI,BaseDateTime,LAT,LON,SOG,COG,Heading,VesselName
 563001234,2026-11-03T10:00:00Z,1.2500,103.8000,12.5,180.0,179,PACIFIC_SENTINEL
 563009999,2026-11-03T10:01:00Z,1.2600,103.8100,0.2,0.0,511,OCEAN_STAR

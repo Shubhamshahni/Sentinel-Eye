@@ -32,7 +32,7 @@ def test_haversine_known_distance_singapore_to_kl():
     dist_nm = haversine_distance(p_singapore, p_kl, unit="nm")
     dist_m = haversine_distance(p_singapore, p_kl, unit="m")
 
-    # Known distance is ~309-316 km (tolerating ~2% sphere curvature variation)
+    # Known distance is ~300-325 km (tolerating spherical curvature variation)
     assert 300.0 <= dist_km <= 325.0
     # Ratio checks
     assert math.isclose(dist_km, dist_nm * 1.852, rel_tol=0.01)
