@@ -196,16 +196,17 @@ class AISCorrelator:
         # Step 1: Distance Matrix Computation with Dynamic Gating
         dist_matrix = np.zeros((num_sar, num_ais), dtype=np.float64)
         dynamic_gates = np.zeros(num_ais, dtype=np.float64)
+        ais_geopoints = [GeoPoint(lat=a.latitude, lon=a.longitude) for a in interpolated_ais]
 
         for j, ais_pos in enumerate(interpolated_ais):
             # Dynamic uncertainty expansion
             dynamic_gates[j] = self.max_association_distance_m + ais_pos.estimated_uncertainty_radius_m
 
         for i, sar_det in enumerate(sar_detections):
-            for j, ais_pos in enumerate(interpolated_ais):
+            for j in range(num_ais):
                 dist_matrix[i, j] = haversine_distance(
                     sar_det.location,
-                    GeoPoint(lat=ais_pos.latitude, lon=ais_pos.longitude),
+                    ais_geopoints[j],
                     unit="m",
                 )
 
@@ -284,12 +285,12 @@ class AISCorrelator:
                 continue
 
             # Verify if inside scene bounding box
-            pt = GeoPoint(lat=ais_pos.latitude, lon=ais_pos.longitude)
+            pt = ais_geopoints[j]
             if scene_bbox is not None and not bbox_contains(scene_bbox, pt):
                 # Target is outside SAR imaging swath; legitimate exclusion rather than ghost
                 continue
 
-            ghost_target = self._build_unmatched_ais_target(ais_pos)
+            ghost_target = self._build_unmatched_ais_target(ais_pos, location=pt)
             unmatched_ais.append(ghost_target)
 
         # Step 6: Summary Metrics and Assembly
@@ -581,6 +582,7 @@ class AISCorrelator:
     def _build_unmatched_ais_target(
         self,
         ais_pos: InterpolatedAISPosition,
+        location: Optional[GeoPoint] = None,
     ) -> UnmatchedAISTarget:
         """Construct record for an AIS transponder present in scene without radar detection."""
         possible_causes = [
@@ -593,10 +595,11 @@ class AISCorrelator:
         if ais_pos.is_extrapolated:
             possible_causes.append("Positional dead reckoning projected across unobserved maneuver")
 
+        loc = location or GeoPoint(lat=ais_pos.latitude, lon=ais_pos.longitude)
         return UnmatchedAISTarget(
             mmsi=ais_pos.mmsi,
             vessel_name=ais_pos.vessel_name,
-            interpolated_location=GeoPoint(lat=ais_pos.latitude, lon=ais_pos.longitude),
+            interpolated_location=loc,
             vessel_type=ais_pos.vessel_type,
             sog=ais_pos.sog,
             cog=ais_pos.cog,
