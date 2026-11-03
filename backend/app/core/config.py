@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
 
     DATA_DIR: str = "data"
+    INVESTIGATIONS_DIR: str = "investigations"
+    SQLITE_DB_NAME: str = "investigations.db"
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
@@ -74,6 +76,18 @@ class Settings(BaseSettings):
     def sample_data_path(self) -> Path:
         """Path for test sample fixtures."""
         return self.data_path / "sample"
+
+    @property
+    def investigations_path(self) -> Path:
+        """Path for persisted investigation bundles."""
+        path = self.data_path / self.INVESTIGATIONS_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def sqlite_db_path(self) -> Path:
+        """Path to SQLite database file."""
+        return self.data_path / self.SQLITE_DB_NAME
 
 
 @lru_cache()

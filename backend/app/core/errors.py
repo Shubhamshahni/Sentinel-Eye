@@ -35,7 +35,7 @@ class DataIngestionError(PSentiException, CoreDataIngestionError):
         super().__init__(
             message=message,
             code="DATA_INGESTION_ERROR",
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
             details=details,
         )
 
@@ -60,6 +60,42 @@ class ResourceNotFoundError(PSentiException):
             message=message,
             code="RESOURCE_NOT_FOUND",
             status_code=status.HTTP_404_NOT_FOUND,
+            details=details,
+        )
+
+
+class StorageConflictError(PSentiException):
+    """Raised when an investigation already exists and overwrite is not permitted."""
+
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None) -> None:
+        super().__init__(
+            message=message,
+            code="STORAGE_CONFLICT",
+            status_code=status.HTTP_409_CONFLICT,
+            details=details,
+        )
+
+
+class PipelineExecutionError(PSentiException):
+    """Raised when an algorithmic processing pipeline stage fails during execution."""
+
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None) -> None:
+        super().__init__(
+            message=message,
+            code="PIPELINE_ERROR",
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+            details=details,
+        )
+
+
+class StorageError(PSentiException):
+    """Raised when persistent storage, atomic staging, or database operations fail."""
+
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None) -> None:
+        super().__init__(
+            message=message,
+            code="STORAGE_ERROR",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             details=details,
         )
 
