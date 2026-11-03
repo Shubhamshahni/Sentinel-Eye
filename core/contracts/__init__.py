@@ -8,9 +8,11 @@ from core.contracts.ais_contract import AISRecord, AISTrack
 from core.contracts.cmems_contract import DriftRequest, OceanCurrentGrid
 from core.contracts.detection_contract import (
     DarkVesselCandidate,
+    DetectionEvaluationReport,
     OilSpillDetectionResult,
     OilSpillPolygon,
     OilSpillSeverityEnum,
+    SARSceneDetections,
     VesselDetection,
     VesselDetectionResult,
 )
@@ -59,4 +61,6 @@ __all__ = [
     "OilSpillSeverityEnum",
     "OilSpillDetectionResult",
     "DarkVesselCandidate",
+    "SARSceneDetections",
+    "DetectionEvaluationReport",
 ]
