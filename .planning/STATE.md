@@ -3,10 +3,30 @@
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 4 / 8
-- **Active Phase:** Phase 4: AIS Correlation Engine (Completed -> Ready for Phase 5)
-- **Phase Status:** Plan 04-03 Executed and Verified (27 unit tests + 6 e2e integration tests, 218 total unit tests, 12 integration tests, 230 total test suite passing)
-- **Remaining Development Budget:** ~4.8 hours preserved
+- **Active Phase:** Phase 5: Ocean Drift Trajectory Simulation & Source Attribution (Plan 05-01 Executed & Verified -> Ready for Plan 05-02)
+- **Phase Status:** Plan 05-01 Complete (15 dedicated unit tests passing, 233 total unit tests passing in < 6s, 100 particles 24h simulation latency ~61ms on CPU)
+- **Remaining Development Budget:** ~4.4 hours preserved (~3.6 hours for Phases 6–8 after Phase 5)
 - **Last Updated:** 2026-11-04
+
+## Phase 5 Planning Summary (Refined with Scientific Safeguards)
+- [x] 05-01: Hydrodynamic Drift Engine & Numerical Particle Advection (Wave 1, Completed)
+  - Bilinear CMEMS current interpolation, configurable wind leeway ($\approx 3\%$ with deflection) & Stokes drift ($\approx 1.2\%$).
+  - Forward Euler & RK2 integrators with metric-to-degree rate conversion, forward-only random-walk diffusion.
+  - Boundary exit handling and graceful missing data fallbacks with explicit synthetic provenance tagging.
+- [ ] 05-02: Backward Trajectory & Source Origin Reconstruction (Wave 2, Planned ~20 min)
+  - Deterministic reverse-time advection ($\Delta t < 0$, $-\vec{V}$, stochastic diffusion strictly disabled).
+  - Separately calculated expanding origin uncertainty envelope ($\sigma_{\text{origin}}(t) = \sqrt{\sigma_0^2 + 2 D \Delta t}$).
+  - All reconstructed coordinates designated as "possible source-origin regions" (never verified historical locations).
+  - Explicit documentation of physical limitations of time-reversal in chaotic, time-dependent divergent fields.
+  - 12-hour loop closure test documented strictly as numerical reversibility and implementation consistency (stationary field, diffusion disabled; does not validate real ocean accuracy).
+- [ ] 05-03: Vessel Track Compatibility Scoring & Export Pipeline (Wave 3, Refined ~25 min)
+  - Spatio-temporal track intersection with backward origin cone accounting for temporal overlap.
+  - Joint spatial uncertainty: $\sigma_{\text{joint}} = \sqrt{\sigma_{\text{vessel}}^2 + \sigma_{\text{origin}}^2}$ integrating AIS reporting gaps and dead-reckoning limits.
+  - Closest Point of Approach (CPA) distance, normalized ratio $\chi_{\text{CPA}}$, and exponential compatibility score ($S_{\text{drift}} \in [0, 100]$).
+  - Strict score separation: Phase 4 suspicion priority and Phase 5 drift compatibility remain completely independent.
+  - Combined investigative index formula documented ($S_{\text{combined}} = 0.40 S_{\text{susp}} + 0.60 S_{\text{drift}}$) with both raw scores preserved.
+  - Presumption of innocence disclaimers: drift compatibility represents hydrodynamic consistency, NOT guilt or proof of discharge.
+  - Unified `OceanDriftEngine` orchestrator and RFC 7946 GeoJSON / JSON export pipeline with synthetic data honesty.
 
 ## Phase 4 Execution Summary
 - [x] 04-01: AIS Ingestion Validation, Temporal Mismatch Gate & Track Interpolator (Wave 1, Completed)
@@ -52,8 +72,22 @@
 - **Downstream Serialization Pipeline:** Exports `correlation.json` (full Pydantic state), `correlated_vessels.geojson` (RFC 7946 GeoJSON FeatureCollection with scores, classifications, and explainability factors), and `dark_vessels.geojson` (standalone FeatureCollection of potential/suspected dark vessels).
 - **Latency & Benchmark Verification:** Entire pipeline executes in $< 150\text{ ms}$ on CPU (< 30ms typical), thoroughly beating NFR-1 latency requirements.
 
+## Key Architectural Achievements for Phase 5 (Plan 05-01)
+- **Modular Drift Domain Contracts (`core/contracts/drift_contract.py`):** Established standardized Pydantic schemas for `WindVector` (meteorological origin angles to u/v conversion), `StokesDriftVector`, `DriftSimulationConfig`, `ParticleState`, `TrajectoryStep`, and `DriftTrajectory` with RFC 7946 GeoJSON export helpers.
+- **Environmental Field Provider (`core/drift/environment.py`):**
+  - High-performance bilinear spatial interpolation of $u, v$ ocean currents from `OceanCurrentGrid` with scalar and vectorized batch evaluation.
+  - Multi-component surface drift evaluator separating currents, wind-driven leeway ($\alpha_w \approx 0.03$ with Coriolis deflection), and Stokes drift ($\alpha_s \approx 0.012$).
+  - Full transparency: `inspect_drift_components()` surfaces exact component speeds and velocities.
+  - Graceful boundary checking (`OUT_OF_BOUNDS`) and missing-data fallbacks with explicit synthetic flags (`wind_applied = False`, `fallback_synthetic_used = True`).
+- **Vectorized Lagrangian Advection Engine (`core/drift/advection.py`):**
+  - Metric-to-degree rate conversion ($d\phi/dt, d\lambda/dt$) against mean spherical Earth radius $R_E = 6,371,008.8\text{ m}$.
+  - Forward Euler (1st order) and Runge-Kutta 2nd Order (RK2 Midpoint) numerical advection.
+  - Forward-only stochastic horizontal turbulent diffusion ($\delta x, \delta y \sim \mathcal{N}(0, D_h \Delta t)$) ensuring radial variance expands as $\sigma^2 = 2 D_h t$.
+  - 10x-40x vectorized performance boost: 100 particles over 24h (145 steps) completes in ~61 ms on CPU (well below 200 ms threshold).
+- **Comprehensive Unit Testing:** 15 dedicated unit tests covering bilinear precision, wind rotation, Stokes drift, coordinate rate fidelity, RK2 vortex convergence, diffusion growth, boundary termination, and GeoJSON serialization.
+
 ## Next Action
-Phase 4 complete. Await review and authorization for Phase 5 (Ocean Drift Trajectory Simulation / CMEMS Integration).
+Plan 05-01 completed and verified. STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 05-02 (Backward Trajectory & Source Origin Reconstruction).
 
 ## Key Architectural Achievements for Phase 3
 - **Unified Pipeline Orchestration:** `SARDetectorPipeline` coordinates oil slick segmentation and vessel detection in < 100 ms on CPU, computing great-circle distances and spatial proximity between detected vessels and oil slicks.

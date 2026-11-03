@@ -54,14 +54,16 @@ flowchart TD
   - Risk scoring and anomaly alert generation.
 - **Success Criteria:** Automated test matches synthetic SAR detections with AIS dataset and flags dark vessels accurately.
 
-### Phase 5: Ocean Drift Trajectory Simulation (CMEMS Integration)
-- **Goal:** Predict movement of detected oil slicks and drifting vessels using ocean current velocity vector fields.
+### Phase 5: Ocean Drift Trajectory Simulation & Source Attribution (CMEMS Integration)
+- **Goal:** Predict movement of detected oil slicks and reconstruct probable spill release origins using numerical Lagrangian ocean drift advection, incorporating wind-driven leeway, Stokes drift, backward trajectory analysis, and candidate vessel track compatibility scoring.
 - **Deliverables:**
-  - CMEMS NetCDF current reader extracting $u$ (eastward) and $v$ (northward) water velocity components.
-  - 2D Lagrangian particle tracking engine with Runge-Kutta / Euler integration.
-  - Trajectory forecaster (6h, 12h, 24h, 48h projections) with uncertainty spread.
-  - GeoJSON trajectory exporter.
-- **Success Criteria:** Simulated oil spill drift accurately moves along current vectors over simulated time steps.
+  - Hydrodynamic environmental provider with bilinear current interpolation ($u, v$), configurable wind leeway drift ($\approx 3\%$ with Coriolis deflection), and wave-induced Stokes drift ($\approx 1.2\%$).
+  - 2D Lagrangian particle tracking engine with Runge-Kutta (RK2) and Euler numerical integration plus random-walk turbulent diffusion.
+  - Forward trajectory forecaster (6h, 12h, 24h, 48h projections) with ensemble uncertainty spread.
+  - Mathematically explicit backward trajectory simulator reconstructing probable release origin corridors with expanding backward uncertainty cones.
+  - Historical vessel track compatibility scorer calculating Closest Point of Approach (CPA), normalized uncertainty ratios, and explainable compatibility tiers ($0-100$).
+  - Downstream export pipeline generating `drift_simulation.json`, `drift_trajectories.geojson` (with time-scrubber metadata for Phase 7 UI), and `source_compatibility.geojson`.
+- **Success Criteria:** Automated unit and end-to-end integration tests verify numerical convergence, loop closure ($< 20\text{ m}$), expanding origin cones, candidate vessel ranking, and GeoJSON exports in $< 500\text{ ms}$ on CPU.
 
 ### Phase 6: FastAPI Backend Services & Geospatial Persistence
 - **Goal:** Expose core capabilities via high-performance REST APIs and WebSocket streams.

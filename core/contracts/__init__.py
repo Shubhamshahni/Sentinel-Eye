@@ -13,6 +13,16 @@ from core.contracts.ais_contract import (
     TemporalMismatchStatusEnum,
 )
 from core.contracts.cmems_contract import DriftRequest, OceanCurrentGrid
+from core.contracts.drift_contract import (
+    DriftSimulationConfig,
+    DriftTrajectory,
+    IntegrationMethodEnum,
+    ParticleState,
+    ParticleStatusEnum,
+    StokesDriftVector,
+    TrajectoryStep,
+    WindVector,
+)
 from core.contracts.correlation_contract import (
     AISCarriageRequirementStatusEnum,
     AISCorrelationMatch,
@@ -74,6 +84,15 @@ __all__ = [
     # CMEMS contracts
     "OceanCurrentGrid",
     "DriftRequest",
+    # Drift contracts
+    "IntegrationMethodEnum",
+    "ParticleStatusEnum",
+    "WindVector",
+    "StokesDriftVector",
+    "DriftSimulationConfig",
+    "ParticleState",
+    "TrajectoryStep",
+    "DriftTrajectory",
     # Correlation contracts
     "VesselClassificationEnum",
     "AISCarriageRequirementStatusEnum",
