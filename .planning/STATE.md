@@ -3,10 +3,15 @@
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 3 / 8
-- **Active Phase:** Phase 3 Complete (ML Detection Engine) -> Ready for Phase 4 (AIS Correlation & Dark Vessel Identification)
-- **Phase Status:** Phase 3 Fully Executed and Verified (Plans 03-01, 03-02, 03-03 Complete)
-- **Remaining Development Budget:** ~6.5 hours preserved for Phases 4–8
+- **Active Phase:** Phase 4: AIS Correlation & Dark Vessel Identification (Plan 04-01 Complete -> Ready for Plan 04-02)
+- **Phase Status:** Plan 04-01 Executed and Verified (19 automated unit tests passing)
+- **Remaining Development Budget:** ~6.0 hours preserved (~1.15 hours remaining for Phase 4)
 - **Last Updated:** 2026-11-04
+
+## Phase 4 Execution Summary
+- [x] 04-01: AIS Ingestion Validation, Temporal Mismatch Gate & Track Interpolator (Wave 1, Completed)
+- [ ] 04-02: Spatial-Kinematic Association & Dark Vessel Identification (Wave 2, Planned ~35 min)
+- [ ] 04-03: Multi-Factor Suspicion Scoring, Polluter Ranking & Export Pipeline (Wave 3, Planned ~35 min)
 
 ## Phase 3 Execution Summary
 - [x] 03-01: Oil Slick Detection, Segmentation & Physical Characterization (Wave 1, Completed)
@@ -40,5 +45,11 @@
   - Canonical Scenario 2 (Coastal Patrol): Zero land false alarms, Nearshore slick IoU = 0.879, Vessel F1 = 1.00 (4/4 matched).
 - **Phase 4 Handoff Interface:** Standardized `SARSceneDetections` contract directly exports clean vessel candidate records (`to_vessel_candidate_records()`), proximity correlation rankings (`calculate_vessel_spill_distances()`), and standard RFC 7946 GeoJSON collections.
 
+## Key Architectural Achievements for Phase 4 (Plan 04-01)
+- **Temporal Mismatch Protection:** `TemporalMismatchDetector` calculates dataset time coverage and enforces strict guardrails against disjoint horizons (e.g. Jan 2025 real AIS vs. Sept 2026 Sentinel-1 SAR with ~614 days gap), completely blocking false attribution.
+- **Dynamic Uncertainty & Extrapolation Bounds:** `AISTrackInterpolator` distinguishes bounded spherical interpolation from dead reckoning, dynamically scales positional uncertainty with duration and vessel speed ($\sigma_{\text{pos}} = f(\Delta t, v)$), strictly enforces a 15-minute extrapolation cutoff, flags stale tracks ($> 60\text{ min}$), and correctly wraps angles across $0^\circ/360^\circ$.
+- **Independent Synthetic Demonstration Fixtures:** `SyntheticAISFixtureGenerator` produces decoupled test fixtures with matched, unmatched, missing-record (intermittent gap), and non-reporting vessel cases—without accessing detector inference or SAR ground truth. All records carry explicit `is_synthetic = True` provenance.
+- **Comprehensive Verification:** 19 dedicated automated unit tests covering mismatch detection, angular wrapping, dead-reckoning cutoff, dynamic uncertainty, and synthetic independence.
+
 ## Next Action
-Phase 3 complete and fully verified. Ready for review before proceeding to Phase 4 (AIS Correlation & Dark Vessel Identification).
+Plan 04-01 completed and verified. Awaiting user review and authorization to proceed with Plan 04-02 (Spatial-Kinematic Association & Dark Vessel Identification).

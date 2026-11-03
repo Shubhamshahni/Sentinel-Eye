@@ -6,7 +6,14 @@ streaming client interface definitions.
 """
 
 from core.ais.client import AISStreamClient, BaseAISClient
+from core.ais.interpolator import (
+    AISTrackInterpolator,
+    angular_shortest_difference,
+    interpolate_angle,
+)
+from core.ais.mismatch import TemporalMismatchDetector
 from core.ais.parser import LocalAISParser
+from core.ais.synthetic import SyntheticAISFixtureGenerator
 from core.ais.validator import AISValidator
 
 __all__ = [
@@ -14,4 +21,9 @@ __all__ = [
     "LocalAISParser",
     "BaseAISClient",
     "AISStreamClient",
+    "TemporalMismatchDetector",
+    "AISTrackInterpolator",
+    "angular_shortest_difference",
+    "interpolate_angle",
+    "SyntheticAISFixtureGenerator",
 ]

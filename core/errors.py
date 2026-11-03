@@ -30,3 +30,9 @@ class ClientNotConfiguredError(DataIngestionError):
 class ClientUnimplementedError(DataIngestionError):
     """Raised when an external client operation is an explicit stub awaiting integration."""
     pass
+
+
+class TemporalMismatchError(PSentiDomainError):
+    """Raised when an AIS dataset's temporal coverage is disjoint from the target SAR acquisition window."""
+    pass
+

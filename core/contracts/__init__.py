@@ -4,7 +4,14 @@ Central schemas for SAR, AIS, CMEMS, and detection domain data models.
 Strictly decoupled: individual domain engines communicate solely through these contracts.
 """
 
-from core.contracts.ais_contract import AISRecord, AISTrack
+from core.contracts.ais_contract import (
+    AISRecord,
+    AISTrack,
+    InterpolatedAISPosition,
+    InterpolationMethodEnum,
+    TemporalMismatchReport,
+    TemporalMismatchStatusEnum,
+)
 from core.contracts.cmems_contract import DriftRequest, OceanCurrentGrid
 from core.contracts.detection_contract import (
     DarkVesselCandidate,
@@ -51,6 +58,10 @@ __all__ = [
     # AIS contracts
     "AISRecord",
     "AISTrack",
+    "TemporalMismatchStatusEnum",
+    "TemporalMismatchReport",
+    "InterpolationMethodEnum",
+    "InterpolatedAISPosition",
     # CMEMS contracts
     "OceanCurrentGrid",
     "DriftRequest",
