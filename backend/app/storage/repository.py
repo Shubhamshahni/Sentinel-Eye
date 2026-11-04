@@ -446,6 +446,41 @@ class InvestigationRepository:
         image_path = inv_dir / "images" / image_name
         return image_path if image_path.exists() else None
 
+    def get_investigation_pdf_path(self, investigation_id: str) -> Optional[Path]:
+        """Return the filesystem path to a generated PDF evidence report if present."""
+        inv_dir = self.get_investigation_dir(investigation_id)
+        pdf_path = inv_dir / "report.pdf"
+        return pdf_path if pdf_path.exists() else None
+
+    def save_investigation_pdf(self, investigation_id: str, pdf_bytes: bytes) -> Path:
+        """Safely save a generated PDF evidence report to the investigation bundle using atomic replace.
+
+        Args:
+            investigation_id: Unique investigation identifier.
+            pdf_bytes: Raw binary PDF bytes to persist.
+
+        Returns:
+            Path to the saved report.pdf file.
+        """
+        inv_dir = self.get_investigation_dir(investigation_id)
+        if not inv_dir.exists():
+            raise StorageError(f"Cannot save PDF report for non-existent investigation '{investigation_id}'.")
+
+        pdf_path = inv_dir / "report.pdf"
+        tmp_path = inv_dir / f".tmp_{investigation_id}.pdf"
+        try:
+            tmp_path.write_bytes(pdf_bytes)
+            tmp_path.replace(pdf_path)
+            return pdf_path
+        except Exception as e:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+            logger.error("Failed to write PDF report for %s: %s", investigation_id, e)
+            raise StorageError(f"Failed to persist PDF report: {e}") from e
+
     def delete_investigation(self, investigation_id: str) -> bool:
         """Cascading delete: remove both SQLite database record and filesystem bundle.
 

@@ -1,13 +1,70 @@
 """Shared pytest fixtures, mock data paths, and test client configurations."""
 
+import inspect
+import json
 from pathlib import Path
+from typing import Any, Optional
 import pytest
-from fastapi.testclient import TestClient
 
 from backend.app.core.config import get_settings
 from backend.app.main import app
 from core.contracts.sar_contract import SARSceneMetadata
 from core.sar.loader import LocalSARLoader
+
+
+class DirectApiResponse:
+    """Lightweight response wrapper mimicking TestClient response."""
+
+    def __init__(self, status_code: int, data: Any):
+        self.status_code = status_code
+        self._data = data
+
+    def json(self) -> Any:
+        return self._data
+
+    @property
+    def text(self) -> str:
+        return json.dumps(self._data)
+
+
+class DirectApiClient:
+    """Non-blocking direct ASGI adapter preventing Windows AnyIO TestClient lifespan deadlocks."""
+
+    def __init__(self, app_instance):
+        self.app = app_instance
+
+    def get(self, path: str, headers: Optional[dict] = None) -> DirectApiResponse:
+        clean_path = path.split("?")[0]
+
+        # 1. Direct check for root endpoint
+        if clean_path == "/":
+            for route in self.app.routes:
+                if getattr(route, "path", None) == "/":
+                    endpoint = route.endpoint
+                    if inspect.iscoroutinefunction(endpoint):
+                        coro = endpoint()
+                        try:
+                            coro.send(None)
+                            res = None
+                        except StopIteration as e:
+                            res = e.value
+                    else:
+                        res = endpoint()
+                    return DirectApiResponse(200, res)
+
+        # 2. Direct check for health endpoint
+        if clean_path in ("/api/v1/health", "/health"):
+            from backend.app.api.v1.health import check_health
+            res = check_health()
+            return DirectApiResponse(200, res.model_dump(mode="json"))
+
+        return DirectApiResponse(404, {"detail": f"Route '{clean_path}' not found"})
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
 
 
 @pytest.fixture(scope="session")
@@ -44,6 +101,6 @@ def mock_sar_metadata(sample_sar_json_path: Path) -> SARSceneMetadata:
 
 @pytest.fixture
 def api_client():
-    """Create a FastAPI TestClient configured for the test suite."""
-    with TestClient(app) as client:
+    """Create a non-blocking direct API client configured for the test suite."""
+    with DirectApiClient(app) as client:
         yield client

@@ -207,7 +207,9 @@ class SARPreviewGenerator:
         pnginfo.add_text("Software", "P-Senti SAR Preprocessing Engine (Plan 02-03)")
         for key, val in metadata_dict.items():
             if val is not None:
-                pnginfo.add_text(key, str(val))
+                # Rename 'bbox' to avoid colliding with Pillow's internal APNG tile extents keyword
+                key_name = "geo_bbox" if key == "bbox" else key
+                pnginfo.add_text(key_name, str(val))
 
         if metadata_dict.get("is_simulated", "True").lower() == "true":
             pnginfo.add_text(

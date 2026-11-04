@@ -21,6 +21,7 @@ interface HeaderProps {
   onSelectInvestigation: (invId: string) => void
 
   onOpenRunnerModal: () => void
+  onOpenDossier: () => void
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -35,6 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeInvestigationId,
   onSelectInvestigation,
   onOpenRunnerModal,
+  onOpenDossier,
 }) => {
   return (
     <header className="bg-slate-950/95 border-b border-slate-800/80 px-4 py-3 sticky top-0 z-30 backdrop-blur-md">
@@ -104,6 +106,16 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </select>
           </div>
+
+          {/* Evidence Dossier Action */}
+          <button
+            onClick={onOpenDossier}
+            className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer text-xs"
+            title="Open Phase 8 PDF evidence dossier preview"
+          >
+            <span>📋</span>
+            <span>Dossier</span>
+          </button>
 
           {/* Run Investigation Action */}
           <button

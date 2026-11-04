@@ -19,6 +19,7 @@ from backend.app.schemas.investigation_schema import (
     InvestigationSummaryItem,
 )
 from backend.app.services.investigation_service import InvestigationService
+from backend.app.services.pdf_report_service import PdfReportService
 from backend.app.storage.repository import InvestigationRepository
 
 logger = get_logger("p_senti.backend.api.investigations")
@@ -51,6 +52,11 @@ def get_investigation_service() -> InvestigationService:
 def get_investigation_repository() -> InvestigationRepository:
     """Dependency provider for InvestigationRepository."""
     return InvestigationRepository()
+
+
+def get_pdf_report_service() -> PdfReportService:
+    """Dependency provider for PdfReportService."""
+    return PdfReportService()
 
 
 def _sanitize_id(identifier: str, field_name: str = "ID") -> str:
@@ -260,6 +266,56 @@ def get_investigation_image(
         path=image_path,
         media_type="image/png",
         filename=f"{investigation_id}_{clean_name}",
+    )
+
+
+@router.get(
+    "/{investigation_id}/report.pdf",
+    response_class=FileResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Download PDF Evidence Dossier",
+    description=(
+        "Generates, caches, and streams a publication-quality multi-page PDF evidence report using ReportLab. "
+        "Strictly includes executive summary, sensor metadata, slick characterizations, AIS correlation catalogs, "
+        "Lagrangian drift compatibility rankings, visual satellite overlays, and scientific/legal disclaimers."
+    ),
+    responses={
+        200: {
+            "content": {"application/pdf": {}},
+            "description": "ReportLab binary PDF evidence dossier",
+        },
+        400: {"description": "Invalid investigation ID format or path traversal attempt"},
+        404: {"description": "Investigation not found"},
+    },
+)
+def download_investigation_pdf(
+    investigation_id: str,
+    force_recompute: bool = Query(default=False, description="If True, re-compiles the PDF even if cached"),
+    repo: InvestigationRepository = Depends(get_investigation_repository),
+    pdf_service: PdfReportService = Depends(get_pdf_report_service),
+) -> FileResponse:
+    """Compile and stream the ReportLab PDF evidence report with caching."""
+    _sanitize_id(investigation_id, "investigation_id")
+
+    manifest = repo.get_investigation_manifest(investigation_id)
+    if manifest is None:
+        raise ResourceNotFoundError(f"Investigation '{investigation_id}' not found.")
+
+    inv_dir = repo.get_investigation_dir(investigation_id)
+
+    # Check cache if force_recompute is False
+    pdf_path = repo.get_investigation_pdf_path(investigation_id)
+    if pdf_path is None or force_recompute:
+        pdf_bytes = pdf_service.generate_pdf(manifest, investigation_dir=inv_dir)
+        pdf_path = repo.save_investigation_pdf(investigation_id, pdf_bytes)
+
+    return FileResponse(
+        path=pdf_path,
+        media_type="application/pdf",
+        filename=f"{investigation_id}_evidence_dossier.pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{investigation_id}_evidence_dossier.pdf"',
+        },
     )
 
 

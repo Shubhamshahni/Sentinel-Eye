@@ -170,6 +170,14 @@ export function getInvestigationImageUrl(
   return `${BASE_URL}/investigations/${encodeURIComponent(investigationId)}/images/${encodeURIComponent(imageName)}`
 }
 
+export function getInvestigationPdfReportUrl(
+  investigationId: string,
+  forceRecompute: boolean = false
+): string {
+  const query = forceRecompute ? '?force_recompute=true' : ''
+  return `${BASE_URL}/investigations/${encodeURIComponent(investigationId)}/report.pdf${query}`
+}
+
 export async function deleteInvestigation(
   investigationId: string
 ): Promise<{ deleted: boolean; investigation_id: string; message: string }> {
