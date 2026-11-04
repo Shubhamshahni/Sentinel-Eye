@@ -3,10 +3,23 @@
 ## Current Status
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 6 / 8
-- **Active Phase:** Phase 6 Completed (Phase 6 Backend API & Storage 100% verified; ready for Phase 7 Frontend Dashboard)
-- **Phase Status:** Phase 6 complete (Plans 06-01, 06-02, 06-03 executed and verified; 46 Phase 6 tests passing, full suite 287 tests passing)
-- **Remaining Development Budget:** ~2.15 hours preserved for Phases 7 & 8
+- **Active Phase:** Phase 7 (Frontend Dashboard for Sentinel Eye)
+- **Phase Status:** Plan 07-01 Executed & Verified; Ready for Plan 07-02 (Interactive Tactical Canvas Map)
+- **Remaining Development Budget:** ~1.95 hours preserved for Phases 7 & 8 (Plan 07-01 completed in ~15 mins)
 - **Last Updated:** 2026-11-04
+
+## Phase 7 Execution Progress
+- [x] 07-01: Domain Types, API Client & Tactical Shell Architecture (Wave 1, Completed)
+  - TypeScript domain contracts in `frontend/src/types/index.ts` strictly matching Phase 6 FastAPI schemas.
+  - Centralized API client in `frontend/src/services/api.ts` connecting to `/api/v1/health`, `/scenes`, `/investigations`, and GeoJSON/image streaming endpoints.
+  - Tactical dashboard shell with dark theme, brand identity, and synthetic prototype provenance badges.
+  - Dynamic `SystemStatusBadge` monitoring operational readiness of all 5 domain engines.
+  - Scenario Selector (`strait_of_malacca_spill`, `coastal_patrol`) and Investigation History Selector.
+  - `InvestigationRunnerModal` supporting custom wind speed/direction, lookback/forecast durations, and multi-stage execution progress indicator.
+  - Clean production build (`npm run build`) passing with zero TypeScript errors or warnings (35 modules transformed in 7.96s).
+  - Focused backend integration suite (`tests/integration/test_phase6_backend_api.py`) passing 9/9 tests in 5.75s.
+- [ ] 07-02: Interactive Tactical Geospatial Canvas Map & Drift Time-Scrubber (Wave 2, Queued)
+- [ ] 07-03: Intelligence Drawer, Suspicion Ranking & Phase 8 Evidence Dossier (Wave 3, Queued)
 
 ## Phase 6 Execution Summary (Backend API & Geospatial Persistence - Complete)
 - [x] 06-01: Storage Repository & Unified Investigation Orchestrator (Wave 1, Completed)
@@ -72,16 +85,16 @@
 
 ## Milestone Overview: v1.0
 - **Total Phases:** 8
-- **Completed Phases:** 5 / 8
+- **Completed Phases:** 6 / 8
 - **Phase Roadmap:**
   - [x] Phase 1: Project Scaffolding, Environment & Ingestion Foundation
   - [x] Phase 2: Sentinel-1 SAR Preprocessing Engine
   - [x] Phase 3: ML Detection Engine: Vessel Detection & Oil Spill Segmentation
   - [x] Phase 4: AIS Correlation & Dark Vessel Identification
   - [x] Phase 5: Ocean Drift Trajectory Simulation (CMEMS Integration)
-  - [ ] Phase 6: FastAPI Backend Services & Geospatial Persistence
+  - [x] Phase 6: FastAPI Backend Services & Geospatial Persistence
   - [ ] Phase 7: Interactive Surveillance Web Dashboard
   - [ ] Phase 8: End-to-End System Integration, Verification & Documentation
 
 ## Next Action
-Phase 6 planning completed (PHASE.md, 06-01-PLAN.md, 06-02-PLAN.md, 06-03-PLAN.md). STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 06-01 execution.
+Plan 07-01 executed and verified. STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 07-02 execution (Interactive Tactical Geospatial Canvas Map & Drift Time-Scrubber).
