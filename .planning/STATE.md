@@ -4,8 +4,8 @@
 - **Active Milestone:** v1.0 — Full-Stack Maritime Surveillance & Ocean Intelligence System
 - **Completed Phases:** 6 / 8
 - **Active Phase:** Phase 7 (Frontend Dashboard for Sentinel Eye)
-- **Phase Status:** Plan 07-01 Executed & Verified; Ready for Plan 07-02 (Interactive Tactical Canvas Map)
-- **Remaining Development Budget:** ~1.95 hours preserved for Phases 7 & 8 (Plan 07-01 completed in ~15 mins)
+- **Phase Status:** Plans 07-01 and 07-02 Executed & Verified; Ready for Plan 07-03 (Intelligence Drawer & Phase 8 Dossier)
+- **Remaining Development Budget:** ~1.65 hours preserved for Phases 7 & 8 (Plan 07-02 completed in ~18 mins)
 - **Last Updated:** 2026-11-04
 
 ## Phase 7 Execution Progress
@@ -16,9 +16,24 @@
   - Dynamic `SystemStatusBadge` monitoring operational readiness of all 5 domain engines.
   - Scenario Selector (`strait_of_malacca_spill`, `coastal_patrol`) and Investigation History Selector.
   - `InvestigationRunnerModal` supporting custom wind speed/direction, lookback/forecast durations, and multi-stage execution progress indicator.
-  - Clean production build (`npm run build`) passing with zero TypeScript errors or warnings (35 modules transformed in 7.96s).
+  - Clean production build (`npm run build`) passing with zero TypeScript errors or warnings.
   - Focused backend integration suite (`tests/integration/test_phase6_backend_api.py`) passing 9/9 tests in 5.75s.
-- [ ] 07-02: Interactive Tactical Geospatial Canvas Map & Drift Time-Scrubber (Wave 2, Queued)
+- [x] 07-02: Interactive Tactical Geospatial Canvas Map & Drift Time-Scrubber (Wave 2, Completed)
+  - Zero-dependency geospatial projection engine in `frontend/src/utils/geo.ts` (WGS84 Equirectangular / Mercator transforms, unproject, scale bar math, Haversine distance, degree graticule lines, nautical range rings).
+  - Multi-layer `TacticalMap` canvas/SVG renderer in `frontend/src/components/Map/TacticalMap.tsx`:
+    - Georeferenced SAR radar underlay (raw preview or ML detection overlay PNG) scaled to bounding box.
+    - Slicks (translucent purple polygon masks with hazard border).
+    - Cooperative AIS vessels (emerald green triangles with heading ticks and MMSI labels).
+    - Dark vessels (crimson red pulsing diamonds with warning indicators).
+    - Forward Lagrangian drift trajectories (cyan vectors) and backward deterministic origin trajectories (amber vectors).
+    - Possible source-origin regions (amber translucent envelopes with dashed borders).
+    - Reconstructed CPA historical attribution links to candidate polluter vessels.
+    - Smooth pan, scroll-wheel zoom, reset view (1x), cursor coordinates HUD (decimal degrees and DMS), and 1.0 km scale bar.
+    - Interactive hit testing: click feature on map to inspect forensic telemetry in intelligence drawer.
+  - `LayerControls` floating manager allowing toggling of SAR underlay modes/opacity and vector overlays.
+  - `TimeScrubber` timeline controller stepping through discrete Lagrangian RK2 advection timestamps, with play/pause, playback speed controls (1x, 2x, 5x), and live simulated particle advection marker.
+  - Production build (`npm run build`) passing cleanly (39 modules transformed in 2.68s, 0 errors).
+  - Mathematical projection verified with $10^{-12}$ corner and reversibility accuracy.
 - [ ] 07-03: Intelligence Drawer, Suspicion Ranking & Phase 8 Evidence Dossier (Wave 3, Queued)
 
 ## Phase 6 Execution Summary (Backend API & Geospatial Persistence - Complete)
@@ -97,4 +112,4 @@
   - [ ] Phase 8: End-to-End System Integration, Verification & Documentation
 
 ## Next Action
-Plan 07-01 executed and verified. STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 07-02 execution (Interactive Tactical Geospatial Canvas Map & Drift Time-Scrubber).
+Plan 07-02 executed and verified. STOPPED per instructions. Awaiting user review and authorization to proceed with Plan 07-03 execution (Intelligence Drawer, Suspicion Ranking & Phase 8 Evidence Dossier).

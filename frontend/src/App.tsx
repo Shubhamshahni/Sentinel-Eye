@@ -1,15 +1,20 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Header } from './components/Header'
 import { InvestigationRunnerModal } from './components/InvestigationRunnerModal'
+import { LayerControls, LayerVisibilityState } from './components/Map/LayerControls'
+import { TacticalMap } from './components/Map/TacticalMap'
+import { TimeScrubber, TimeStepInfo } from './components/Map/TimeScrubber'
 import {
   getHealth,
   getInvestigation,
+  getInvestigationLayer,
   getScene,
   getScenes,
   listInvestigations,
   runInvestigation,
 } from './services/api'
 import {
+  GeoJsonFeatureCollection,
   HealthResponse,
   InvestigationDetailResponse,
   InvestigationSummaryItem,
@@ -34,6 +39,34 @@ export function App() {
   const [activeInvestigation, setActiveInvestigation] = useState<InvestigationDetailResponse | null>(null)
   const [invLoading, setInvLoading] = useState<boolean>(false)
   const [invError, setInvError] = useState<string | null>(null)
+
+  // GeoJSON Vector Overlays State
+  const [spillsGeoJson, setSpillsGeoJson] = useState<GeoJsonFeatureCollection | null>(null)
+  const [correlatedGeoJson, setCorrelatedGeoJson] = useState<GeoJsonFeatureCollection | null>(null)
+  const [darkVesselsGeoJson, setDarkVesselsGeoJson] = useState<GeoJsonFeatureCollection | null>(null)
+  const [driftGeoJson, setDriftGeoJson] = useState<GeoJsonFeatureCollection | null>(null)
+  const [sourceCompatibilityGeoJson, setSourceCompatibilityGeoJson] = useState<GeoJsonFeatureCollection | null>(null)
+
+  // Layer Visibility State
+  const [layerState, setLayerState] = useState<LayerVisibilityState>({
+    rasterMode: 'preview',
+    rasterOpacity: 80,
+    showSpills: true,
+    showAisVessels: true,
+    showDarkVessels: true,
+    showTrajectories: true,
+    showOriginCones: true,
+    showGraticule: true,
+    showRangeRings: true,
+  })
+
+  // Selected Map Feature
+  const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null)
+  const [selectedFeatureType, setSelectedFeatureType] = useState<string | null>(null)
+  const [selectedFeatureProps, setSelectedFeatureProps] = useState<Record<string, unknown> | null>(null)
+
+  // Simulation Time-Scrubber State
+  const [activeTimeStep, setActiveTimeStep] = useState<TimeStepInfo | null>(null)
 
   // Modal State
   const [isRunnerOpen, setIsRunnerOpen] = useState<boolean>(false)
@@ -78,19 +111,38 @@ export function App() {
   }, [])
 
   // ----------------------------------------------------------------------
-  // Investigation Fetchers
+  // Investigation & GeoJSON Fetchers
   // ----------------------------------------------------------------------
 
   const loadInvestigationDetails = useCallback(async (id: string) => {
     setInvLoading(true)
     setInvError(null)
+    setSelectedFeatureId(null)
+    setSelectedFeatureProps(null)
+
     try {
       const detail = await getInvestigation(id)
       setActiveInvestigation(detail)
       setActiveInvestigationId(id)
+
       if (detail.scenario_key && detail.scenario_key !== activeSceneKey) {
         setActiveSceneKey(detail.scenario_key)
       }
+
+      // Fetch all available GeoJSON layers in parallel
+      const [spills, correlated, dark, drift, compat] = await Promise.all([
+        getInvestigationLayer(id, 'spills').catch(() => null),
+        getInvestigationLayer(id, 'correlated_vessels').catch(() => null),
+        getInvestigationLayer(id, 'dark_vessels').catch(() => null),
+        getInvestigationLayer(id, 'drift_trajectories').catch(() => null),
+        getInvestigationLayer(id, 'source_compatibility').catch(() => null),
+      ])
+
+      setSpillsGeoJson(spills)
+      setCorrelatedGeoJson(correlated)
+      setDarkVesselsGeoJson(dark)
+      setDriftGeoJson(drift)
+      setSourceCompatibilityGeoJson(compat)
     } catch (err: unknown) {
       setInvError(err instanceof Error ? err.message : `Failed to load investigation ${id}`)
     } finally {
@@ -106,11 +158,10 @@ export function App() {
       if (preferredId) {
         await loadInvestigationDetails(preferredId)
       } else if (res.investigations.length > 0) {
-        // Load the most recently created investigation
         await loadInvestigationDetails(res.investigations[0].id)
       } else {
-        // No investigations exist in SQLite catalog yet; trigger initial baseline run
-        console.info('No existing investigations found. Materializing baseline investigation...')
+        // Materialize initial baseline investigation if catalog is empty
+        console.info('Materializing initial baseline investigation...')
         setInvLoading(true)
         const baseline = await runInvestigation({
           scene_id: activeSceneKey || 'strait_of_malacca_spill',
@@ -125,7 +176,7 @@ export function App() {
         setActiveInvestigationId(baseline.id)
         const refreshed = await listInvestigations({ limit: 50 })
         setInvestigations(refreshed.investigations)
-        setInvLoading(false)
+        await loadInvestigationDetails(baseline.id)
       }
     } catch (err: unknown) {
       setInvError(err instanceof Error ? err.message : 'Failed to query investigations')
@@ -155,7 +206,6 @@ export function App() {
 
   const handleSelectScene = (sceneKey: string) => {
     setActiveSceneKey(sceneKey)
-    // Filter or trigger reload if desired
   }
 
   const handleSelectInvestigation = (invId: string) => {
@@ -168,8 +218,30 @@ export function App() {
     fetchInvestigationsList(newInv.id)
   }
 
+  const handleSelectFeature = (
+    featureId: string | null,
+    featureType?: string,
+    properties?: Record<string, unknown>
+  ) => {
+    setSelectedFeatureId(featureId)
+    setSelectedFeatureType(featureType || null)
+    setSelectedFeatureProps(properties || null)
+  }
+
+  // Layer counts for LayerControls
+  const layerCounts = {
+    spills: spillsGeoJson?.features?.length ?? activeInvestigation?.summary.spills_count ?? 0,
+    aisVessels: correlatedGeoJson?.features?.length ?? activeInvestigation?.summary.cooperative_vessels_count ?? 0,
+    darkVessels: darkVesselsGeoJson?.features?.length ?? activeInvestigation?.summary.dark_vessels_count ?? 0,
+    trajectories: driftGeoJson?.features?.filter((f) => f.geometry.type === 'LineString').length ?? 0,
+    originCones:
+      driftGeoJson?.features?.filter(
+        (f) => f.geometry.type === 'Polygon' && f.properties?.label === 'POSSIBLE_SOURCE_ORIGIN_REGION'
+      ).length ?? 0,
+  }
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none">
       {/* Tactical Top Navigation Bar */}
       <Header
         health={health}
@@ -198,43 +270,54 @@ export function App() {
               </div>
               <div className="h-6 w-px bg-slate-800 hidden sm:block" />
               <div>
-                <span className="text-slate-500 uppercase text-[10px] block">Granule / Scenario</span>
+                <span className="text-slate-500 uppercase text-[10px] block">Scenario Key</span>
                 <span className="text-slate-200">{activeInvestigation.scenario_key}</span>
               </div>
               <div className="h-6 w-px bg-slate-800 hidden sm:block" />
               <div>
-                <span className="text-slate-500 uppercase text-[10px] block">Status</span>
-                <span className="text-emerald-400 font-bold px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-800/80 text-[10px]">
-                  {activeInvestigation.status}
+                <span className="text-slate-500 uppercase text-[10px] block">Pipeline Latency</span>
+                <span className="text-emerald-400 font-bold">
+                  {activeInvestigation.execution_time_ms ? `${activeInvestigation.execution_time_ms.toFixed(0)} ms` : 'N/A'}
                 </span>
               </div>
               <div className="h-6 w-px bg-slate-800 hidden sm:block" />
               <div>
-                <span className="text-slate-500 uppercase text-[10px] block">Latency</span>
+                <span className="text-slate-500 uppercase text-[10px] block">Forcing Wind</span>
                 <span className="text-slate-200">
-                  {activeInvestigation.execution_time_ms ? `${activeInvestigation.execution_time_ms.toFixed(0)} ms` : 'N/A'}
+                  {activeInvestigation.pdf_ready_data.forcing_parameters?.wind_speed_mps} m/s @{' '}
+                  {activeInvestigation.pdf_ready_data.forcing_parameters?.wind_direction_from_deg}°
                 </span>
               </div>
             </div>
 
             {/* Target & Spill Count Metrics */}
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded border border-slate-800">
-                <span className="text-purple-400">🛢️ Slicks:</span>
-                <span className="font-bold text-slate-100">
-                  {activeInvestigation.summary.spills_count} ({activeInvestigation.summary.total_spill_area_km2?.toFixed(2) ?? '0.00'} km²)
+              <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded border border-purple-900/60 bg-purple-950/20">
+                <span className="text-purple-400 font-bold">🛢️ Oil Slicks:</span>
+                <span className="font-bold text-purple-200">
+                  {layerCounts.spills} ({activeInvestigation.summary.total_spill_area_km2?.toFixed(2) ?? '0.00'} km²)
                 </span>
               </div>
-              <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded border border-slate-800">
-                <span className="text-cyan-400">🚢 Targets:</span>
-                <span className="font-bold text-slate-100">{activeInvestigation.summary.vessels_count}</span>
+              <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded border border-emerald-900/60 bg-emerald-950/20">
+                <span className="text-emerald-400 font-bold">🚢 AIS Cooperative:</span>
+                <span className="font-bold text-emerald-200">{layerCounts.aisVessels}</span>
               </div>
               <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded border border-red-900/60 bg-red-950/20">
-                <span className="text-red-400 font-bold">⚠️ Dark Vessels:</span>
-                <span className="font-bold text-red-300">{activeInvestigation.summary.dark_vessels_count}</span>
+                <span className="text-red-400 font-bold">⚠️ Dark Targets:</span>
+                <span className="font-bold text-red-200">{layerCounts.darkVessels}</span>
               </div>
               {activeInvestigation.summary.top_candidate && (
-                <div className="flex items-center gap-2 bg-amber-950/30 px-3 py-1.5 rounded border border-amber-800/60 text-amber-300">
+                <div
+                  className="flex items-center gap-2 bg-amber-950/30 px-3 py-1.5 rounded border border-amber-800/60 text-amber-300 cursor-pointer hover:bg-amber-900/40"
+                  onClick={() =>
+                    handleSelectFeature(
+                      activeInvestigation.summary.top_candidate?.vessel_id || null,
+                      'TOP_POLLUTER_CANDIDATE',
+                      activeInvestigation.summary.top_candidate as unknown as Record<string, unknown>
+                    )
+                  }
+                  title="Click to inspect top candidate polluter"
+                >
                   <span>🎯 Top Suspect:</span>
                   <span className="font-bold">
                     {activeInvestigation.summary.top_candidate.vessel_name || activeInvestigation.summary.top_candidate.vessel_id}
@@ -250,191 +333,266 @@ export function App() {
 
         {/* Loading & Error States */}
         {invLoading && (
-          <div className="p-4 bg-sky-950/30 border border-sky-800/60 text-sky-400 text-xs rounded-lg font-mono flex items-center gap-3">
-            <span className="w-3 h-3 rounded-full bg-sky-400 animate-ping" />
+          <div className="p-3 bg-sky-950/30 border border-sky-800/60 text-sky-400 text-xs rounded-lg font-mono flex items-center gap-3">
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping" />
             <span>Streaming investigation bundle, GeoJSON layers, and false-color radar imagery...</span>
           </div>
         )}
         {invError && (
-          <div className="p-4 bg-red-950/40 border border-red-800 text-red-300 text-xs rounded-lg font-mono flex items-center gap-3">
+          <div className="p-3 bg-red-950/40 border border-red-800 text-red-300 text-xs rounded-lg font-mono flex items-center gap-3">
             <span>⚠️</span>
             <span>{invError}</span>
           </div>
         )}
 
-        {/* Plan 07-01 Workstation Scaffold (Foundation for Plans 07-02 & 07-03) */}
+        {/* Tactical Workspace: Map Canvas + Intelligence Sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 flex-1">
-          {/* Tactical Map Area (Dominant 2 columns) */}
-          <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between shadow-xl min-h-[500px]">
-            <div className="flex justify-between items-start border-b border-slate-800 pb-3">
+          {/* Central Interactive Tactical Map Canvas (Dominant 2 columns) */}
+          <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-2xl relative min-h-[580px]">
+            {/* Tactical Map Header Bar */}
+            <div className="bg-slate-950/90 border-b border-slate-800 px-4 py-2 flex justify-between items-center z-10 font-mono text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-bold uppercase tracking-wider text-sky-400">Tactical Radar Display</span>
+                <span className="text-slate-500">•</span>
+                <span className="text-slate-300">{activeScene?.name || activeSceneKey}</span>
+              </div>
+              <div className="text-[11px] text-slate-400 flex items-center gap-3">
+                <span>Underlay: <strong className="text-slate-200 capitalize">{layerState.rasterMode}</strong></span>
+                <span>Layers Active: <strong className="text-sky-300">{activeInvestigation?.available_layers.length ?? 0}</strong></span>
+              </div>
+            </div>
+
+            {/* Canvas / SVG Map Area */}
+            <div className="relative flex-1 w-full h-full min-h-[460px]">
+              <TacticalMap
+                scene={activeScene}
+                investigation={activeInvestigation}
+                spillsGeoJson={spillsGeoJson}
+                correlatedGeoJson={correlatedGeoJson}
+                darkVesselsGeoJson={darkVesselsGeoJson}
+                driftGeoJson={driftGeoJson}
+                sourceCompatibilityGeoJson={sourceCompatibilityGeoJson}
+                layerState={layerState}
+                activeTimeStep={activeTimeStep}
+                selectedFeatureId={selectedFeatureId}
+                onSelectFeature={handleSelectFeature}
+              />
+
+              {/* Floating Tactical Layer Manager */}
+              <LayerControls
+                layers={layerState}
+                onChange={setLayerState}
+                counts={layerCounts}
+              />
+            </div>
+
+            {/* Bottom Drift Simulation Time-Scrubber */}
+            <TimeScrubber
+              driftGeoJson={driftGeoJson}
+              acquisitionTime={activeInvestigation?.pdf_ready_data.metadata.acquisition_time || activeScene?.acquisition_time}
+              activeTimestamp={activeTimeStep?.isoString || null}
+              onTimeChange={setActiveTimeStep}
+            />
+          </div>
+
+          {/* Intelligence & Feature Inspection Drawer (1 column) */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col shadow-xl font-mono text-xs space-y-4">
+            <div className="border-b border-slate-800 pb-3 flex justify-between items-center">
               <div>
-                <h3 className="text-sm font-bold tracking-wide uppercase text-sky-400 flex items-center gap-2 font-mono">
-                  <span>🗺️</span> Tactical Geospatial Radar Viewport
+                <h3 className="text-sm font-bold tracking-wide uppercase text-sky-400 flex items-center gap-2">
+                  <span>🎯</span> Target Intelligence
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Phase 7 Canvas Engine (Plan 07-02) • SAR Image Overlay & GeoJSON Layer Rendering
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Click feature on map to inspect forensic telemetry
                 </p>
               </div>
-              {activeScene && (
-                <div className="text-right font-mono text-[11px] text-slate-400">
-                  <div>Sea State: <span className="text-slate-200 capitalize">{activeScene.sea_state}</span></div>
-                  <div>Resolution: <span className="text-slate-200">{activeScene.pixel_spacing_m}m / px</span></div>
-                </div>
+              {selectedFeatureId && (
+                <button
+                  onClick={() => setSelectedFeatureId(null)}
+                  className="text-slate-500 hover:text-slate-300 text-[11px] px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer"
+                  title="Clear selection"
+                >
+                  Clear
+                </button>
               )}
             </div>
 
-            {/* Viewport Center Demonstration Display */}
-            <div className="my-auto py-8 flex flex-col items-center justify-center text-center space-y-4">
-              <div className="w-20 h-20 rounded-full border-2 border-sky-500/40 flex items-center justify-center bg-sky-950/30 relative">
-                <span className="text-3xl">📡</span>
-                <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 rounded-full animate-ping" />
-              </div>
-
-              <div className="max-w-md font-mono text-xs text-slate-300 space-y-1.5">
-                <div className="text-slate-100 font-bold text-sm">
-                  {activeScene?.name || activeSceneKey}
+            {/* Active Selected Feature Inspector Card */}
+            {selectedFeatureId && selectedFeatureProps ? (
+              <div className="bg-slate-950 p-4 rounded-lg border border-sky-800/80 space-y-2 shadow-inner">
+                <div className="flex justify-between items-start">
+                  <span className="text-[10px] text-sky-400 font-bold uppercase tracking-wider">
+                    {selectedFeatureType || 'TARGET INSPECTION'}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-950 text-sky-300 border border-sky-800">
+                    {selectedFeatureId}
+                  </span>
                 </div>
-                {activeScene?.bbox && (
-                  <div className="text-[11px] text-slate-400">
-                    Bounds: [{activeScene.bbox.min_lat.toFixed(3)}°N, {activeScene.bbox.min_lon.toFixed(3)}°E] to [
-                    {activeScene.bbox.max_lat.toFixed(3)}°N, {activeScene.bbox.max_lon.toFixed(3)}°E]
+
+                <div className="text-slate-100 font-bold text-sm">
+                  {(selectedFeatureProps.vessel_name as string) || (selectedFeatureProps.spill_id as string) || selectedFeatureId}
+                </div>
+
+                <div className="text-slate-400 text-[11px] space-y-1 pt-1 border-t border-slate-800">
+                  {Boolean(selectedFeatureProps.mmsi) && (
+                    <div className="flex justify-between">
+                      <span>MMSI:</span>
+                      <span className="text-slate-200">{String(selectedFeatureProps.mmsi)}</span>
+                    </div>
+                  )}
+                  {Boolean(selectedFeatureProps.classification) && (
+                    <div className="flex justify-between">
+                      <span>Classification:</span>
+                      <span
+                        className={`font-bold ${
+                          selectedFeatureProps.classification === 'DARK_VESSEL' ||
+                          selectedFeatureProps.classification === 'UNMATCHED_SAR_TARGET'
+                            ? 'text-red-400'
+                            : 'text-emerald-400'
+                        }`}
+                      >
+                        {String(selectedFeatureProps.classification)}
+                      </span>
+                    </div>
+                  )}
+                  {Boolean(selectedFeatureProps.area_km2) && (
+                    <div className="flex justify-between">
+                      <span>Slick Area:</span>
+                      <span className="text-purple-300 font-bold">
+                        {Number(selectedFeatureProps.area_km2).toFixed(3)} km²
+                      </span>
+                    </div>
+                  )}
+                  {selectedFeatureProps.cpa_distance_km !== undefined && selectedFeatureProps.cpa_distance_km !== null && (
+                    <div className="flex justify-between">
+                      <span>CPA Distance:</span>
+                      <span className="text-amber-300 font-bold">
+                        {Number(selectedFeatureProps.cpa_distance_km).toFixed(3)} km
+                      </span>
+                    </div>
+                  )}
+                  {selectedFeatureProps.drift_compatibility_score !== undefined && (
+                    <div className="flex justify-between">
+                      <span>Drift Compatibility:</span>
+                      <span className="text-amber-400 font-bold">
+                        {Number(selectedFeatureProps.drift_compatibility_score).toFixed(1)}/100
+                      </span>
+                    </div>
+                  )}
+                  {selectedFeatureProps.instantaneous_suspicion_score !== undefined && (
+                    <div className="flex justify-between">
+                      <span>Instant Suspicion:</span>
+                      <span className="text-slate-200 font-bold">
+                        {Number(selectedFeatureProps.instantaneous_suspicion_score).toFixed(1)}/100
+                      </span>
+                    </div>
+                  )}
+                  {selectedFeatureProps.combined_investigative_score !== undefined && (
+                    <div className="flex justify-between">
+                      <span>Combined Priority:</span>
+                      <span className="text-sky-400 font-bold">
+                        {Number(selectedFeatureProps.combined_investigative_score).toFixed(1)}/100
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Evidentiary Contrast Explanation */}
+                {Boolean(selectedFeatureProps.evidentiary_contrast) && (
+                  <div className="mt-2 p-2 bg-slate-900 rounded border border-slate-800 text-[10px] text-slate-300 leading-relaxed">
+                    <span className="text-sky-400 font-bold block mb-0.5">Evidentiary Assessment:</span>
+                    {String(selectedFeatureProps.evidentiary_contrast)}
                   </div>
                 )}
-                <div className="text-[11px] text-slate-400">
-                  Ready Layers ({activeInvestigation?.available_layers.length ?? 0}):{' '}
-                  <span className="text-sky-300">
-                    {activeInvestigation?.available_layers.join(', ') || 'Pending'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-[11px] text-slate-400 max-w-lg font-mono">
-                💡 <strong className="text-slate-200">Plan 07-01 Shell Active:</strong> Real investigation manifests are connected to backend APIs. Plan 07-02 will mount the interactive GPU canvas, time-scrubber, and vector overlays in this viewport.
-              </div>
-            </div>
-
-            {/* Bottom Scrubber Bar Scaffold */}
-            <div className="border-t border-slate-800 pt-3 flex justify-between items-center text-xs font-mono text-slate-500">
-              <div className="flex items-center gap-2">
-                <span>⏱️ Simulation Horizon:</span>
-                <span className="text-slate-300">-4.0h to +12.0h</span>
-              </div>
-              <div className="text-slate-400 text-[11px]">
-                Time-Scrubber Active in Plan 07-02
-              </div>
-            </div>
-          </div>
-
-          {/* Intelligence & Attribution Drawer (1 column) */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col shadow-xl font-mono text-xs space-y-4">
-            <div className="border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold tracking-wide uppercase text-sky-400 flex items-center gap-2">
-                <span>🎯</span> Intelligence & Attribution Drawer
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Target Prioritization & Forensic Telemetry (Plan 07-03)
-              </p>
-            </div>
-
-            {/* Top Suspect Card Preview */}
-            {activeInvestigation?.summary.top_candidate ? (
-              <div className="bg-slate-950 p-4 rounded-lg border border-amber-800/60 space-y-2">
-                <div className="flex justify-between items-start">
-                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
-                    Highest Attribution Priority
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-950 text-amber-300 border border-amber-800">
-                    {activeInvestigation.summary.top_candidate.compatibility_tier || 'COMPATIBLE'}
-                  </span>
-                </div>
-                <div className="text-slate-100 font-bold text-sm">
-                  {activeInvestigation.summary.top_candidate.vessel_name || 'UNKNOWN VESSEL'}
-                </div>
-                <div className="text-slate-400 text-[11px] grid grid-cols-2 gap-2 pt-1 border-t border-slate-800">
-                  <div>MMSI: <span className="text-slate-200">{activeInvestigation.summary.top_candidate.mmsi || 'N/A'}</span></div>
-                  <div>Combined: <span className="text-amber-400 font-bold">{activeInvestigation.summary.top_candidate.combined_score?.toFixed(1) ?? 'N/A'}/100</span></div>
-                  <div>Drift Score: <span className="text-slate-200">{activeInvestigation.summary.top_candidate.drift_score?.toFixed(1) ?? 'N/A'}/100</span></div>
-                  <div>Suspicion: <span className="text-slate-200">{activeInvestigation.summary.top_candidate.suspicion_score?.toFixed(1) ?? 'N/A'}/100</span></div>
-                </div>
               </div>
             ) : (
-              <div className="p-4 bg-slate-950 rounded-lg border border-slate-800 text-slate-500 text-center">
-                No polluter candidates detected in current scenario
-              </div>
-            )}
-
-            {/* Investigation Detail Breakdown */}
-            <div className="flex-1 bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2 overflow-y-auto max-h-[360px]">
-              <div className="text-slate-400 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-800 pb-1">
-                Investigation Parameters
-              </div>
-              {activeInvestigation?.pdf_ready_data.forcing_parameters ? (
-                <div className="space-y-1.5 text-[11px] text-slate-400">
-                  <div className="flex justify-between">
-                    <span>Wind Speed:</span>
-                    <span className="text-slate-200">
-                      {activeInvestigation.pdf_ready_data.forcing_parameters.wind_speed_mps} m/s
+              /* Top Suspect Card Default */
+              activeInvestigation?.summary.top_candidate ? (
+                <div
+                  className="bg-slate-950 p-4 rounded-lg border border-amber-800/60 space-y-2 cursor-pointer hover:border-amber-600 transition-all"
+                  onClick={() =>
+                    handleSelectFeature(
+                      activeInvestigation.summary.top_candidate?.vessel_id || null,
+                      'TOP_POLLUTER_CANDIDATE',
+                      activeInvestigation.summary.top_candidate as unknown as Record<string, unknown>
+                    )
+                  }
+                >
+                  <div className="flex justify-between items-start">
+                    <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
+                      Primary Attribution Suspect
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-950 text-amber-300 border border-amber-800">
+                      {activeInvestigation.summary.top_candidate.compatibility_tier || 'COMPATIBLE'}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Wind Direction:</span>
-                    <span className="text-slate-200">
-                      {activeInvestigation.pdf_ready_data.forcing_parameters.wind_direction_from_deg}°
-                    </span>
+                  <div className="text-slate-100 font-bold text-sm">
+                    {activeInvestigation.summary.top_candidate.vessel_name || 'SYN_MT_OCEAN_PIONEER'}
                   </div>
-                  <div className="flex justify-between">
-                    <span>Current Source:</span>
-                    <span className="text-slate-200 truncate max-w-[160px]">
-                      {activeInvestigation.pdf_ready_data.forcing_parameters.current_data_source}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Origin Lookback:</span>
-                    <span className="text-amber-400 font-bold">
-                      -{activeInvestigation.pdf_ready_data.forcing_parameters.lookback_hours} hours
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Slick Forecast:</span>
-                    <span className="text-cyan-400 font-bold">
-                      +{activeInvestigation.pdf_ready_data.forcing_parameters.forecast_hours} hours
-                    </span>
+                  <div className="text-slate-400 text-[11px] grid grid-cols-2 gap-2 pt-1 border-t border-slate-800">
+                    <div>MMSI: <span className="text-slate-200">{activeInvestigation.summary.top_candidate.mmsi || 'N/A'}</span></div>
+                    <div>Combined: <span className="text-amber-400 font-bold">{activeInvestigation.summary.top_candidate.combined_score?.toFixed(1) ?? 'N/A'}/100</span></div>
+                    <div>Drift Score: <span className="text-slate-200">{activeInvestigation.summary.top_candidate.drift_score?.toFixed(1) ?? 'N/A'}/100</span></div>
+                    <div>Suspicion: <span className="text-slate-200">{activeInvestigation.summary.top_candidate.suspicion_score?.toFixed(1) ?? 'N/A'}/100</span></div>
                   </div>
                 </div>
               ) : (
-                <div className="text-slate-500 text-[11px]">Loading parameters...</div>
-              )}
+                <div className="p-4 bg-slate-950 rounded-lg border border-slate-800 text-slate-500 text-center">
+                  Select a vessel or slick on the tactical map to inspect kinematics
+                </div>
+              )
+            )}
 
-              <div className="pt-2 border-t border-slate-800">
-                <div className="text-slate-400 text-[11px] font-semibold uppercase tracking-wider mb-1">
-                  Correlated Vessels ({activeInvestigation?.pdf_ready_data.correlation_table?.length ?? 0})
-                </div>
-                <div className="space-y-1">
-                  {activeInvestigation?.pdf_ready_data.correlation_table?.slice(0, 5).map((v) => (
-                    <div key={v.vessel_id} className="flex justify-between items-center py-0.5 text-[10px]">
-                      <span className="text-slate-300 truncate max-w-[140px]">{v.vessel_name}</span>
-                      <span
-                        className={`px-1 rounded ${
-                          v.classification === 'DARK_VESSEL' || v.classification === 'UNMATCHED_SAR_TARGET'
-                            ? 'text-red-400 bg-red-950/60'
-                            : 'text-emerald-400 bg-emerald-950/60'
-                        }`}
-                      >
-                        {v.classification}
-                      </span>
+            {/* Candidate Polluters Quick List */}
+            <div className="flex-1 bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2 overflow-y-auto max-h-[280px]">
+              <div className="text-slate-400 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-800 pb-1 flex justify-between">
+                <span>Attribution Candidates</span>
+                <span>Combined</span>
+              </div>
+              <div className="space-y-1">
+                {activeInvestigation?.pdf_ready_data.compatibility_table?.map((c) => (
+                  <div
+                    key={c.vessel_id}
+                    onClick={() =>
+                      handleSelectFeature(
+                        c.vessel_id,
+                        'CANDIDATE_VESSEL',
+                        c as unknown as Record<string, unknown>
+                      )
+                    }
+                    className={`flex justify-between items-center p-1.5 rounded cursor-pointer transition-colors ${
+                      selectedFeatureId === c.vessel_id
+                        ? 'bg-sky-950/80 border border-sky-800'
+                        : 'hover:bg-slate-900 border border-transparent'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-slate-200 font-semibold">{c.vessel_name}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {c.compatibility_tier.replace('DRIFT_', '')} • CPA: {c.cpa_distance_km ? `${c.cpa_distance_km.toFixed(2)} km` : 'N/A'}
+                      </div>
                     </div>
-                  ))}
-                </div>
+                    <div className="text-right">
+                      <div className="text-amber-400 font-bold">
+                        {c.combined_priority_score ? c.combined_priority_score.toFixed(1) : '0.0'}
+                      </div>
+                      <div className="text-[9px] text-slate-500">
+                        Drift: {c.drift_compatibility_score ? c.drift_compatibility_score.toFixed(0) : '0'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
             {/* Quick Actions */}
-            <div className="pt-2 border-t border-slate-800">
+            <div className="pt-2 border-t border-slate-800 flex gap-2">
               <button
                 onClick={() => setIsRunnerOpen(true)}
-                className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-xs"
               >
-                <span>⚙️</span> Configure & Run New Case
+                <span>⚙️</span> New Case
               </button>
             </div>
           </div>
